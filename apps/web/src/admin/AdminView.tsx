@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AdminLogin } from './AdminLogin';
+import { EventSettingsPanel } from './EventSettingsPanel';
 import type {
+  AdminAuthState,
+  AdminLoginResult,
   BoothAdapter,
   DraftEventSettings,
   EventStats,
+  EventSummary,
   ModuleCatalogEntry,
   OfflineResultImport,
   RewardClaim,
   RewardInventorySummary,
+  RewardPolicyUpdate,
   SpectatorSessionSummary,
 } from './booth-contract';
 import { formatDurationMs } from './format-ms';
@@ -18,10 +24,19 @@ type AdminTab = 'settings' | 'rewards' | 'offline' | 'stats';
 
 export interface AdminViewProps {
   readonly adapter?: BoothAdapter;
+  readonly initialAuthenticated?: boolean;
 }
 
-export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
+export function AdminView({
+  adapter = defaultBoothAdapter,
+  initialAuthenticated = false,
+}: AdminViewProps) {
+  const [authState, setAuthState] = useState<AdminAuthState>({
+    authenticated: initialAuthenticated,
+    expiresAtMs: null,
+  });
   const [activeTab, setActiveTab] = useState<AdminTab>('settings');
+  const [events, setEvents] = useState<readonly EventSummary[]>([]);
   const [settings, setSettings] = useState<DraftEventSettings | null>(null);
   const [catalog, setCatalog] = useState<readonly ModuleCatalogEntry[]>([]);
   const [activeSessions, setActiveSessions] = useState<readonly SpectatorSessionSummary[]>([]);
@@ -36,6 +51,7 @@ export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
     try {
       setErrorMessage(null);
       const [
+        nextEvents,
         nextSettings,
         nextCatalog,
         snapshot,
@@ -44,6 +60,7 @@ export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
         nextOffline,
         nextStats,
       ] = await Promise.all([
+        adapter.listEvents(),
         adapter.getSettings(),
         adapter.getModuleCatalog(),
         adapter.getSpectatorSnapshot(),
@@ -52,6 +69,7 @@ export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
         adapter.getOfflineResults(),
         adapter.getEventStats(),
       ]);
+      setEvents(nextEvents);
       setSettings(nextSettings);
       setCatalog(nextCatalog);
       setActiveSessions(snapshot.activeSessions);
@@ -65,60 +83,96 @@ export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
   }, [adapter]);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    let active = true;
+    adapter
+      .getAuthState()
+      .then((nextAuth) => {
+        if (!active) {
+          return;
+        }
+        setAuthState(nextAuth);
+        if (nextAuth.authenticated) {
+          void loadAll();
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setErrorMessage(error instanceof Error ? error.message : 'Failed to check admin auth');
+        }
+      });
 
-  async function handleStartRound() {
+    return () => {
+      active = false;
+    };
+  }, [adapter, loadAll]);
+
+  async function handleLogin(password: string): Promise<AdminLoginResult> {
+    const result = await adapter.loginAdmin(password);
+    if (result.ok) {
+      const nextAuth = await adapter.getAuthState();
+      setAuthState(nextAuth);
+      await loadAll();
+    }
+    return result;
+  }
+
+  async function handleLogout() {
+    await adapter.logoutAdmin();
+    const nextAuth = await adapter.getAuthState();
+    setAuthState(nextAuth);
+    setErrorMessage(null);
+  }
+
+  async function runAction(action: () => Promise<unknown>, fallbackError: string) {
     try {
       setErrorMessage(null);
-      await adapter.startRound();
+      await action();
       await loadAll();
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to start round');
+      setErrorMessage(error instanceof Error ? error.message : fallbackError);
     }
+  }
+
+  async function handleSelectEvent(eventId: string) {
+    await runAction(() => adapter.selectEvent(eventId), 'Failed to switch event');
+  }
+
+  async function handleCreateEvent(eventName: string) {
+    await runAction(() => adapter.createEvent(eventName), 'Failed to create event');
+  }
+
+  async function handleSaveSettings(patch: Omit<DraftEventSettings, 'eventId'>) {
+    await runAction(() => adapter.updateSettings(patch), 'Failed to save event settings');
+  }
+
+  async function handleStartRound() {
+    await runAction(() => adapter.startRound(), 'Failed to start round');
   }
 
   async function handleToggleAccepting() {
     if (!settings) {
       return;
     }
-    try {
-      setErrorMessage(null);
-      await adapter.updateSettings({ acceptingSessions: !settings.acceptingSessions });
-      await loadAll();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to update session intake');
-    }
+    await runAction(
+      () => adapter.updateSettings({ acceptingSessions: !settings.acceptingSessions }),
+      'Failed to update session intake',
+    );
   }
 
   async function handleResetSession(sessionId: string) {
-    try {
-      setErrorMessage(null);
-      await adapter.resetSession(sessionId);
-      await loadAll();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to reset session');
-    }
+    await runAction(() => adapter.resetSession(sessionId), 'Failed to reset session');
   }
 
   async function handleResetSpectator() {
-    try {
-      setErrorMessage(null);
-      await adapter.resetSpectator();
-      await loadAll();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to reset spectator');
-    }
+    await runAction(() => adapter.resetSpectator(), 'Failed to reset spectator');
   }
 
-  async function handleResetEvent() {
-    try {
-      setErrorMessage(null);
-      await adapter.resetEvent();
-      await loadAll();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to reset event');
-    }
+  async function handleCloseEvent(eventId: string) {
+    await runAction(() => adapter.closeEvent(eventId), 'Failed to close event');
+  }
+
+  async function handleUpdateRewardPolicy(update: RewardPolicyUpdate) {
+    await runAction(() => adapter.updateRewardConfig(update), 'Failed to update reward policy');
   }
 
   async function handleConfirmClaim(claimId: string) {
@@ -135,23 +189,24 @@ export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
   }
 
   async function handleApproveOffline(importId: string) {
-    try {
-      setErrorMessage(null);
-      await adapter.approveOfflineResult(importId);
-      await loadAll();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to approve offline result');
-    }
+    await runAction(() => adapter.approveOfflineResult(importId), 'Failed to approve offline result');
   }
 
   async function handleRejectOffline(importId: string) {
-    try {
-      setErrorMessage(null);
-      await adapter.rejectOfflineResult(importId, 'Rejected during admin review');
-      await loadAll();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to reject offline result');
-    }
+    await runAction(
+      () => adapter.rejectOfflineResult(importId, 'Rejected during admin review'),
+      'Failed to reject offline result',
+    );
+  }
+
+  if (!authState.authenticated) {
+    return (
+      <AdminLogin
+        isMock={adapter.isMock}
+        mockPasswordHint={authState.mockPasswordHint}
+        onLogin={handleLogin}
+      />
+    );
   }
 
   return (
@@ -159,12 +214,25 @@ export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
       <header className="booth-header">
         <div>
           <h1>Booth Admin</h1>
-          {settings ? <span className="booth-muted">{settings.eventName} ({settings.eventId})</span> : null}
+          {settings ? (
+            <span className="booth-muted">
+              {settings.eventName} ({settings.eventId})
+            </span>
+          ) : null}
         </div>
-        {adapter.isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
+        <div className="booth-inline-actions">
+          {adapter.isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
+          <button type="button" className="booth-btn" onClick={() => void handleLogout()}>
+            Sign Out
+          </button>
+        </div>
       </header>
 
-      {errorMessage ? <div className="booth-error" role="alert">{errorMessage}</div> : null}
+      {errorMessage ? (
+        <div className="booth-error" role="alert">
+          {errorMessage}
+        </div>
+      ) : null}
 
       <nav className="booth-tabs" aria-label="Admin sections">
         <button
@@ -198,112 +266,20 @@ export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
       </nav>
 
       {activeTab === 'settings' ? (
-        <section className="booth-section">
-          <div className="booth-section-header">
-            <h2>Event Settings &amp; Solo Round Controls</h2>
-            <span className="booth-pill">Mode: Solo</span>
-          </div>
-
-          {!settings ? (
-            <p className="booth-muted">Loading settings...</p>
-          ) : (
-            <>
-              <dl className="booth-kv">
-                <div>
-                  <dt>Difficulty</dt>
-                  <dd>{settings.difficulty}</dd>
-                </div>
-                <div>
-                  <dt>Round Duration</dt>
-                  <dd>{formatDurationMs(settings.durationMs)}</dd>
-                </div>
-                <div>
-                  <dt>Modules per Round</dt>
-                  <dd>{settings.moduleCount}</dd>
-                </div>
-                <div>
-                  <dt>Max Strikes</dt>
-                  <dd>{settings.maxStrikes}</dd>
-                </div>
-                <div>
-                  <dt>Strike Penalty</dt>
-                  <dd>{formatDurationMs(settings.strikePenaltyMs)}</dd>
-                </div>
-                <div>
-                  <dt>New Sessions</dt>
-                  <dd>{settings.acceptingSessions ? 'Accepting' : 'Paused'}</dd>
-                </div>
-              </dl>
-
-              <div className="booth-module-list">
-                {catalog.map((entry) => {
-                  const isActive = settings.activeModuleTypes.includes(entry.moduleType);
-                  return (
-                    <span
-                      key={entry.moduleType}
-                      className={`booth-pill ${isActive ? 'booth-status-approved' : ''}`}
-                    >
-                      {entry.label}: {isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  );
-                })}
-              </div>
-
-              <div className="booth-actions">
-                <button type="button" className="booth-btn booth-btn-primary" onClick={handleStartRound}>
-                  Start Demo Round
-                </button>
-                <button type="button" className="booth-btn" onClick={handleToggleAccepting}>
-                  {settings.acceptingSessions ? 'Pause New Sessions' : 'Resume New Sessions'}
-                </button>
-                <button type="button" className="booth-btn" onClick={handleResetSpectator}>
-                  Reset Spectator to Idle
-                </button>
-                <button type="button" className="booth-btn booth-btn-danger" onClick={handleResetEvent}>
-                  Reset Event
-                </button>
-              </div>
-            </>
-          )}
-
-          <h3>Active Sessions ({activeSessions.length})</h3>
-          {activeSessions.length === 0 ? (
-            <p className="booth-muted">No active sessions right now.</p>
-          ) : (
-            <table className="booth-table">
-              <thead>
-                <tr>
-                  <th>Session</th>
-                  <th>Player</th>
-                  <th>Difficulty</th>
-                  <th>Progress</th>
-                  <th>Strikes</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activeSessions.map((session) => (
-                  <tr key={session.sessionId}>
-                    <td><code>{session.sessionId}</code></td>
-                    <td>{session.playerName}</td>
-                    <td>{session.difficulty}</td>
-                    <td>{session.solvedModules} / {session.totalModules}</td>
-                    <td>{session.strikes} / {session.maxStrikes}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="booth-btn"
-                        onClick={() => handleResetSession(session.sessionId)}
-                      >
-                        Reset Session
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
+        <EventSettingsPanel
+          events={events}
+          settings={settings}
+          catalog={catalog}
+          activeSessions={activeSessions}
+          onSelectEvent={handleSelectEvent}
+          onCreateEvent={handleCreateEvent}
+          onSaveSettings={handleSaveSettings}
+          onStartRound={handleStartRound}
+          onToggleAccepting={handleToggleAccepting}
+          onResetSession={handleResetSession}
+          onResetSpectator={handleResetSpectator}
+          onCloseEvent={handleCloseEvent}
+        />
       ) : null}
 
       {activeTab === 'rewards' ? (
@@ -311,7 +287,8 @@ export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
           inventory={inventory}
           claims={claims}
           busyClaimId={busyClaimId}
-          onConfirmClaim={handleConfirmClaim}
+          onUpdatePolicy={handleUpdateRewardPolicy}
+          onConfirmClaim={(claimId) => void handleConfirmClaim(claimId)}
         />
       ) : null}
 
@@ -335,7 +312,9 @@ export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
               <tbody>
                 {offlineResults.map((entry) => (
                   <tr key={entry.importId}>
-                    <td><code>{entry.sessionId}</code></td>
+                    <td>
+                      <code>{entry.sessionId}</code>
+                    </td>
                     <td>{entry.playerName}</td>
                     <td>{entry.difficulty}</td>
                     <td>{formatDurationMs(entry.claimedScoreMs)}</td>
@@ -344,18 +323,18 @@ export function AdminView({ adapter = defaultBoothAdapter }: AdminViewProps) {
                     </td>
                     <td>
                       {entry.status === 'pending' ? (
-                        <div className="booth-actions">
+                        <div className="booth-inline-actions">
                           <button
                             type="button"
                             className="booth-btn booth-btn-primary"
-                            onClick={() => handleApproveOffline(entry.importId)}
+                            onClick={() => void handleApproveOffline(entry.importId)}
                           >
                             Approve
                           </button>
                           <button
                             type="button"
                             className="booth-btn booth-btn-danger"
-                            onClick={() => handleRejectOffline(entry.importId)}
+                            onClick={() => void handleRejectOffline(entry.importId)}
                           >
                             Reject
                           </button>

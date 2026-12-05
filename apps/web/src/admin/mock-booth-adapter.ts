@@ -1,11 +1,14 @@
 import {
   DEFAULT_MODULE_COUNT_BY_DIFFICULTY,
   DEFAULT_STRIKE_PENALTY_MS,
+  type AdminAuthState,
+  type AdminLoginResult,
   type BoothAdapter,
   type ConnectionState,
   type DifficultyLevel,
   type DraftEventSettings,
   type EventStats,
+  type EventSummary,
   type LeaderboardEntry,
   type LeaderboardQuery,
   type ModuleCatalogEntry,
@@ -13,11 +16,18 @@ import {
   type RewardClaim,
   type RewardInventorySummary,
   type RewardItem,
+  type RewardPolicyUpdate,
   type SpectatorListener,
   type SpectatorModuleEvent,
   type SpectatorSessionSummary,
   type SpectatorSnapshot,
 } from './booth-contract';
+import { calculateRewardWindowStatus } from './rewards/reward-quota';
+import {
+  validateEventSettings,
+  validateNewEventName,
+  validateRewardPolicyUpdate,
+} from './settings-validation';
 
 interface StoredResult {
   readonly resultId: string;
@@ -36,10 +46,39 @@ interface StoredResult {
   readonly completedAtMs: number;
 }
 
-interface MockBoothOptions {
+interface StoredRewardItemConfig {
+  readonly rewardId: string;
+  readonly name: string;
+  readonly tier: string;
+  readonly initialStock: number;
+  readonly claimedBeforeWindow: number;
+  readonly claimedInCurrentWindow: number;
+  readonly thresholdDescription: string;
+  readonly enabled: boolean;
+}
+
+interface StoredEventRecord {
+  readonly summary: EventSummary;
+  readonly settings: DraftEventSettings;
+  readonly rewardEventStartAtMs: number;
+  readonly rewardEventDurationMs: number;
+  readonly rewardTotalWindows: number;
+  readonly rewardCurrentWindowIndex: number;
+  readonly rewardItems: readonly StoredRewardItemConfig[];
+}
+
+export interface MockBoothOptions {
   readonly nowMs?: () => number;
   readonly connectionState?: ConnectionState;
+  readonly adminPassword?: string;
+  readonly initialAuthenticated?: boolean;
 }
+
+export const MOCK_ADMIN_PASSWORD = 'booth-admin';
+
+const TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
+const MAX_FAILED_LOGINS = 5;
+const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 const DEFAULT_CATALOG: readonly ModuleCatalogEntry[] = [
   { moduleType: 'function-shooter', label: 'Function Shooter (WIP)', productionReady: true },
@@ -48,6 +87,31 @@ const DEFAULT_CATALOG: readonly ModuleCatalogEntry[] = [
 ];
 
 const INITIAL_BASE_TIME_MS = 1_796_480_000_000;
+
+function createDefaultRewardConfigs(): StoredRewardItemConfig[] {
+  return [
+    {
+      rewardId: 'rew-kodee',
+      name: 'Kodee Plush',
+      tier: 'gold',
+      initialStock: 12,
+      claimedBeforeWindow: 0,
+      claimedInCurrentWindow: 1,
+      thresholdDescription: 'Top eligible score in each time window',
+      enabled: true,
+    },
+    {
+      rewardId: 'rew-sticker',
+      name: 'JetBrains Sticker Pack',
+      tier: 'silver',
+      initialStock: 120,
+      claimedBeforeWindow: 0,
+      claimedInCurrentWindow: 2,
+      thresholdDescription: 'Complete any Solo round before deadline',
+      enabled: true,
+    },
+  ];
+}
 
 function compareResults(a: StoredResult, b: StoredResult): number {
   if (a.scoreMs !== b.scoreMs) {
@@ -122,30 +186,82 @@ function parseOfflinePayload(rawPayload: string, fallbackEventId: string): {
   }
 }
 
+function projectRewardItem(
+  config: StoredRewardItemConfig,
+  totalWindows: number,
+  currentWindowIndex: number,
+): RewardItem {
+  const status = calculateRewardWindowStatus({
+    initialStock: config.initialStock,
+    totalWindows,
+    currentWindowIndex,
+    claimedBeforeWindow: config.claimedBeforeWindow,
+    claimedInCurrentWindow: config.claimedInCurrentWindow,
+    enabled: config.enabled,
+  });
+
+  return {
+    rewardId: config.rewardId,
+    name: config.name,
+    tier: config.tier,
+    initialStock: config.initialStock,
+    remainingStock: status.remainingStock,
+    currentWindowQuota: status.currentWindowQuota,
+    carryoverFromPrevious: status.carryoverFromPrevious,
+    currentWindowRemaining: status.currentWindowRemaining,
+    availability: status.availability,
+    thresholdDescription: config.thresholdDescription,
+    enabled: config.enabled,
+  };
+}
+
 export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAdapter {
   const nowMs = options.nowMs ?? (() => Date.now());
   const connectionState: ConnectionState = options.connectionState ?? 'live';
+  const adminPassword = options.adminPassword ?? MOCK_ADMIN_PASSWORD;
+
+  let authExpiresAtMs: number | null = options.initialAuthenticated ? nowMs() + TOKEN_TTL_MS : null;
+  let failedLoginCount = 0;
+  let firstFailedLoginAtMs: number | null = null;
 
   let eventCounter = 1;
   let sessionCounter = 104;
   let importCounter = 2;
 
-  let settings: DraftEventSettings = {
-    eventId: 'evt-hackathon-2026',
-    eventName: 'JetBrains BoothBait Demo',
-    durationMs: 180_000,
-    difficulty: 'normal',
-    activeModuleTypes: ['function-shooter', 'product-pool'],
-    moduleCount: DEFAULT_MODULE_COUNT_BY_DIFFICULTY.normal,
-    maxStrikes: 3,
-    strikePenaltyMs: DEFAULT_STRIKE_PENALTY_MS,
-    acceptingSessions: true,
-  };
+  const initialEventId = 'evt-hackathon-2026';
+  let currentEventId = initialEventId;
+
+  let events: StoredEventRecord[] = [
+    {
+      summary: {
+        eventId: initialEventId,
+        eventName: 'JetBrains BoothBait Demo',
+        status: 'active',
+        createdAtMs: INITIAL_BASE_TIME_MS,
+      },
+      settings: {
+        eventId: initialEventId,
+        eventName: 'JetBrains BoothBait Demo',
+        durationMs: 180_000,
+        difficulty: 'normal',
+        activeModuleTypes: ['function-shooter', 'product-pool'],
+        moduleCount: DEFAULT_MODULE_COUNT_BY_DIFFICULTY.normal,
+        maxStrikes: 3,
+        strikePenaltyMs: DEFAULT_STRIKE_PENALTY_MS,
+        acceptingSessions: true,
+      },
+      rewardEventStartAtMs: INITIAL_BASE_TIME_MS,
+      rewardEventDurationMs: 24 * 60 * 60 * 1000,
+      rewardTotalWindows: 6,
+      rewardCurrentWindowIndex: 0,
+      rewardItems: createDefaultRewardConfigs(),
+    },
+  ];
 
   let activeSessions: SpectatorSessionSummary[] = [
     {
       sessionId: 'sess-103',
-      eventId: settings.eventId,
+      eventId: initialEventId,
       playerName: 'Ada',
       mode: 'solo',
       difficulty: 'normal',
@@ -187,7 +303,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     {
       resultId: 'res-101',
       sessionId: 'sess-101',
-      eventId: settings.eventId,
+      eventId: initialEventId,
       participantId: 'part-linus',
       playerName: 'Linus',
       mode: 'solo',
@@ -203,7 +319,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     {
       resultId: 'res-102',
       sessionId: 'sess-102',
-      eventId: settings.eventId,
+      eventId: initialEventId,
       participantId: 'part-grace',
       playerName: 'Grace',
       mode: 'solo',
@@ -219,7 +335,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     {
       resultId: 'res-100',
       sessionId: 'sess-100',
-      eventId: settings.eventId,
+      eventId: initialEventId,
       participantId: 'part-linus',
       playerName: 'Linus',
       mode: 'solo',
@@ -234,36 +350,11 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     },
   ];
 
-  let rewardItems: RewardItem[] = [
-    {
-      rewardId: 'rew-kodee',
-      name: 'Kodee Plush',
-      tier: 'gold',
-      initialStock: 12,
-      remainingStock: 11,
-      currentWindowQuota: 2,
-      currentWindowRemaining: 1,
-      thresholdDescription: 'Top eligible score in each 4h window',
-      enabled: true,
-    },
-    {
-      rewardId: 'rew-sticker',
-      name: 'JetBrains Sticker Pack',
-      tier: 'silver',
-      initialStock: 120,
-      remainingStock: 118,
-      currentWindowQuota: 20,
-      currentWindowRemaining: 18,
-      thresholdDescription: 'Complete any Solo round before deadline',
-      enabled: true,
-    },
-  ];
-
   let claims: RewardClaim[] = [
     {
       claimId: 'claim-1',
       claimCode: 'KODE-7F3A',
-      eventId: settings.eventId,
+      eventId: initialEventId,
       participantId: 'part-linus',
       playerName: 'Linus',
       sessionId: 'sess-101',
@@ -276,7 +367,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     {
       claimId: 'claim-2',
       claimCode: 'STKR-9B2C',
-      eventId: settings.eventId,
+      eventId: initialEventId,
       participantId: 'part-grace',
       playerName: 'Grace',
       sessionId: 'sess-102',
@@ -292,7 +383,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     {
       importId: 'imp-1',
       sessionId: 'sess-offline-901',
-      eventId: settings.eventId,
+      eventId: initialEventId,
       playerName: 'Alan',
       mode: 'solo',
       difficulty: 'normal',
@@ -308,8 +399,41 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
 
   const listeners = new Set<SpectatorListener>();
 
+  function getCurrentEvent(): StoredEventRecord {
+    const found = events.find((record) => record.summary.eventId === currentEventId);
+    if (!found) {
+      throw new Error(`Active event not found: ${currentEventId}`);
+    }
+    return found;
+  }
+
+  function updateCurrentEvent(updater: (record: StoredEventRecord) => StoredEventRecord): StoredEventRecord {
+    const updatedRecord = updater(getCurrentEvent());
+    events = events.map((record) =>
+      record.summary.eventId === updatedRecord.summary.eventId ? updatedRecord : record,
+    );
+    return updatedRecord;
+  }
+
+  function buildRewardInventory(record: StoredEventRecord): RewardInventorySummary {
+    const windowDurationMs = Math.round(record.rewardEventDurationMs / record.rewardTotalWindows);
+    return {
+      eventId: record.summary.eventId,
+      windows: {
+        eventStartAtMs: record.rewardEventStartAtMs,
+        eventDurationMs: record.rewardEventDurationMs,
+        windowDurationMs,
+        currentWindowIndex: record.rewardCurrentWindowIndex,
+        totalWindows: record.rewardTotalWindows,
+      },
+      items: record.rewardItems.map((item) =>
+        projectRewardItem(item, record.rewardTotalWindows, record.rewardCurrentWindowIndex),
+      ),
+    };
+  }
+
   function buildLeaderboard(query: LeaderboardQuery = {}): LeaderboardEntry[] {
-    const targetEventId = query.eventId ?? settings.eventId;
+    const targetEventId = query.eventId ?? currentEventId;
     const eligible = results
       .filter(
         (row) =>
@@ -339,22 +463,26 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
   }
 
   function buildSpectatorSnapshot(requestedSessionId?: string): SpectatorSnapshot {
+    const current = getCurrentEvent();
+    const eventSessions = activeSessions.filter((session) => session.eventId === current.summary.eventId);
     const selectedId = requestedSessionId ?? featuredSessionId;
     const featured =
-      activeSessions.find((session) => session.sessionId === selectedId) ??
-      activeSessions[0] ??
+      eventSessions.find((session) => session.sessionId === selectedId) ??
+      eventSessions[0] ??
       null;
-    const currentTop = buildLeaderboard({ difficulty: settings.difficulty, limit: 1 })[0] ?? null;
+    const currentTop =
+      buildLeaderboard({ eventId: current.summary.eventId, difficulty: current.settings.difficulty, limit: 1 })[0] ??
+      null;
 
     return {
-      eventId: settings.eventId,
-      eventName: settings.eventName,
+      eventId: current.summary.eventId,
+      eventName: current.settings.eventName,
       joinPath: '/play',
       serverTimeMs: nowMs(),
       connectionState,
       featuredSessionId: featured?.sessionId ?? null,
       featuredSession: featured,
-      activeSessions: [...activeSessions],
+      activeSessions: [...eventSessions],
       recentModuleEvents: featured
         ? recentModuleEvents.filter((event) => event.sessionId === featured.sessionId)
         : [],
@@ -369,50 +497,221 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     }
   }
 
+  function createEventRecord(eventName: string, templateSettings: DraftEventSettings): StoredEventRecord {
+    const trimmedName = eventName.trim();
+    const existingNames = events.map((record) => record.summary.eventName);
+    const nameError = validateNewEventName(trimmedName, existingNames);
+    if (nameError) {
+      throw new Error(nameError);
+    }
+
+    eventCounter += 1;
+    const nextEventId = `evt-hackathon-2026-${eventCounter}`;
+    const createdAtMs = nowMs();
+
+    return {
+      summary: {
+        eventId: nextEventId,
+        eventName: trimmedName,
+        status: 'active',
+        createdAtMs,
+      },
+      settings: {
+        ...templateSettings,
+        eventId: nextEventId,
+        eventName: trimmedName,
+        activeModuleTypes: [...templateSettings.activeModuleTypes],
+      },
+      rewardEventStartAtMs: createdAtMs,
+      rewardEventDurationMs: 24 * 60 * 60 * 1000,
+      rewardTotalWindows: 6,
+      rewardCurrentWindowIndex: 0,
+      rewardItems: createDefaultRewardConfigs(),
+    };
+  }
+
   return {
     isMock: true,
+
+    async getAuthState(): Promise<AdminAuthState> {
+      const authenticated = authExpiresAtMs !== null && authExpiresAtMs > nowMs();
+      if (!authenticated) {
+        authExpiresAtMs = null;
+      }
+      return {
+        authenticated,
+        expiresAtMs: authExpiresAtMs,
+        mockPasswordHint: adminPassword,
+      };
+    },
+
+    async loginAdmin(password): Promise<AdminLoginResult> {
+      const now = nowMs();
+      if (firstFailedLoginAtMs !== null && now - firstFailedLoginAtMs >= FAILED_LOGIN_WINDOW_MS) {
+        failedLoginCount = 0;
+        firstFailedLoginAtMs = null;
+      }
+      if (failedLoginCount >= MAX_FAILED_LOGINS && firstFailedLoginAtMs !== null) {
+        const retryAfterMs = firstFailedLoginAtMs + FAILED_LOGIN_WINDOW_MS - now;
+        return {
+          ok: false,
+          reason: 'rate-limited',
+          retryAfterMs,
+          message: `Too many failed attempts. Try again in ${Math.ceil(retryAfterMs / 1000)}s.`,
+        };
+      }
+
+      if (password === adminPassword) {
+        failedLoginCount = 0;
+        firstFailedLoginAtMs = null;
+        authExpiresAtMs = now + TOKEN_TTL_MS;
+        return {
+          ok: true,
+          token: `mock-admin-token-${now}`,
+          expiresAtMs: authExpiresAtMs,
+        };
+      }
+
+      if (firstFailedLoginAtMs === null) {
+        firstFailedLoginAtMs = now;
+      }
+      failedLoginCount += 1;
+      return {
+        ok: false,
+        reason: 'invalid',
+        message: 'Invalid admin password',
+      };
+    },
+
+    async logoutAdmin() {
+      authExpiresAtMs = null;
+    },
+
+    async listEvents() {
+      return events.map((record) => ({ ...record.summary }));
+    },
+
+    async createEvent(eventName) {
+      const current = getCurrentEvent();
+      const created = createEventRecord(eventName, current.settings);
+      events = [...events, created];
+      currentEventId = created.summary.eventId;
+      featuredSessionId = null;
+      notifySpectators();
+      return { ...created.settings, activeModuleTypes: [...created.settings.activeModuleTypes] };
+    },
+
+    async selectEvent(eventId) {
+      const target = events.find((record) => record.summary.eventId === eventId);
+      if (!target) {
+        throw new Error(`Event not found: ${eventId}`);
+      }
+      currentEventId = target.summary.eventId;
+      featuredSessionId =
+        activeSessions.find((session) => session.eventId === currentEventId)?.sessionId ?? null;
+      notifySpectators();
+      return { ...target.settings, activeModuleTypes: [...target.settings.activeModuleTypes] };
+    },
+
+    async closeEvent(eventId) {
+      const target = events.find((record) => record.summary.eventId === eventId);
+      if (!target) {
+        throw new Error(`Event not found: ${eventId}`);
+      }
+      const closedAtMs = nowMs();
+      events = events.map((record) =>
+        record.summary.eventId === eventId
+          ? {
+              ...record,
+              summary: { ...record.summary, status: 'closed', closedAtMs },
+              settings: { ...record.settings, acceptingSessions: false },
+            }
+          : record,
+      );
+      activeSessions = activeSessions.filter((session) => session.eventId !== eventId);
+
+      if (currentEventId === eventId) {
+        const nextActive = events.find((record) => record.summary.status === 'active');
+        if (nextActive) {
+          currentEventId = nextActive.summary.eventId;
+        } else {
+          const fallback = createEventRecord(
+            `${target.settings.eventName} #${eventCounter + 1}`,
+            target.settings,
+          );
+          events = [...events, fallback];
+          currentEventId = fallback.summary.eventId;
+        }
+        featuredSessionId =
+          activeSessions.find((session) => session.eventId === currentEventId)?.sessionId ?? null;
+      }
+      notifySpectators();
+    },
 
     async getModuleCatalog() {
       return [...DEFAULT_CATALOG];
     },
 
     async getSettings() {
-      return { ...settings, activeModuleTypes: [...settings.activeModuleTypes] };
+      const current = getCurrentEvent();
+      return { ...current.settings, activeModuleTypes: [...current.settings.activeModuleTypes] };
     },
 
     async updateSettings(patch) {
-      const nextDifficulty = patch.difficulty ?? settings.difficulty;
+      const current = getCurrentEvent();
+      const nextDifficulty = patch.difficulty ?? current.settings.difficulty;
       const nextModuleCount =
         patch.moduleCount ??
-        (patch.difficulty !== undefined ? DEFAULT_MODULE_COUNT_BY_DIFFICULTY[nextDifficulty] : settings.moduleCount);
+        (patch.difficulty !== undefined
+          ? DEFAULT_MODULE_COUNT_BY_DIFFICULTY[nextDifficulty]
+          : current.settings.moduleCount);
 
-      settings = {
-        ...settings,
+      const candidate: DraftEventSettings = {
+        ...current.settings,
         ...patch,
+        eventName: patch.eventName !== undefined ? patch.eventName.trim() : current.settings.eventName,
         difficulty: nextDifficulty,
         moduleCount: nextModuleCount,
-        activeModuleTypes: patch.activeModuleTypes ? [...patch.activeModuleTypes] : settings.activeModuleTypes,
+        activeModuleTypes: patch.activeModuleTypes
+          ? [...patch.activeModuleTypes]
+          : current.settings.activeModuleTypes,
       };
+
+      const otherNames = events
+        .filter((record) => record.summary.eventId !== current.summary.eventId)
+        .map((record) => record.summary.eventName);
+      const validationErrors = validateEventSettings(candidate, otherNames);
+      const firstError = Object.values(validationErrors)[0];
+      if (firstError) {
+        throw new Error(firstError);
+      }
+
+      const updated = updateCurrentEvent((record) => ({
+        ...record,
+        summary: { ...record.summary, eventName: candidate.eventName },
+        settings: candidate,
+      }));
       notifySpectators();
-      return { ...settings, activeModuleTypes: [...settings.activeModuleTypes] };
+      return { ...updated.settings, activeModuleTypes: [...updated.settings.activeModuleTypes] };
     },
 
     async startRound(playerName = 'Guest') {
+      const current = getCurrentEvent();
       sessionCounter += 1;
       const startedAtMs = nowMs();
       const created: SpectatorSessionSummary = {
         sessionId: `sess-${sessionCounter}`,
-        eventId: settings.eventId,
+        eventId: current.summary.eventId,
         playerName: playerName.trim() || 'Guest',
         mode: 'solo',
-        difficulty: settings.difficulty,
+        difficulty: current.settings.difficulty,
         status: 'playing',
         startedAtMs,
-        deadlineAtMs: startedAtMs + settings.durationMs,
+        deadlineAtMs: startedAtMs + current.settings.durationMs,
         solvedModules: 0,
-        totalModules: settings.moduleCount,
+        totalModules: current.settings.moduleCount,
         strikes: 0,
-        maxStrikes: settings.maxStrikes,
+        maxStrikes: current.settings.maxStrikes,
         revision: 1,
       };
       activeSessions = [created, ...activeSessions];
@@ -424,28 +723,41 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     async resetSession(sessionId) {
       activeSessions = activeSessions.filter((session) => session.sessionId !== sessionId);
       if (featuredSessionId === sessionId) {
-        featuredSessionId = activeSessions[0]?.sessionId ?? null;
+        featuredSessionId =
+          activeSessions.find((session) => session.eventId === currentEventId)?.sessionId ?? null;
       }
       notifySpectators();
     },
 
     async resetSpectator() {
       featuredSessionId = null;
-      activeSessions = [];
+      activeSessions = activeSessions.filter((session) => session.eventId !== currentEventId);
       notifySpectators();
     },
 
     async resetEvent(newEventName) {
-      eventCounter += 1;
-      settings = {
-        ...settings,
-        eventId: `evt-hackathon-2026-${eventCounter}`,
-        eventName: newEventName?.trim() || `${settings.eventName} #${eventCounter}`,
-      };
-      activeSessions = [];
+      const current = getCurrentEvent();
+      const targetName = newEventName?.trim() || `${current.settings.eventName} #${eventCounter + 1}`;
+      const created = createEventRecord(targetName, current.settings);
+      const closedAtMs = nowMs();
+
+      events = [
+        ...events.map((record) =>
+          record.summary.eventId === current.summary.eventId
+            ? {
+                ...record,
+                summary: { ...record.summary, status: 'closed' as const, closedAtMs },
+                settings: { ...record.settings, acceptingSessions: false },
+              }
+            : record,
+        ),
+        created,
+      ];
+      activeSessions = activeSessions.filter((session) => session.eventId !== current.summary.eventId);
+      currentEventId = created.summary.eventId;
       featuredSessionId = null;
       notifySpectators();
-      return { ...settings, activeModuleTypes: [...settings.activeModuleTypes] };
+      return { ...created.settings, activeModuleTypes: [...created.settings.activeModuleTypes] };
     },
 
     async selectFeaturedSession(sessionId) {
@@ -453,24 +765,67 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       notifySpectators();
     },
 
-    async getRewardInventory(): Promise<RewardInventorySummary> {
-      return {
-        eventId: settings.eventId,
-        windows: {
-          eventStartAtMs: INITIAL_BASE_TIME_MS,
-          eventDurationMs: 24 * 60 * 60 * 1000,
-          windowDurationMs: 4 * 60 * 60 * 1000,
-          currentWindowIndex: 0,
-          totalWindows: 6,
-        },
-        items: rewardItems.map((item) => ({ ...item })),
-      };
+    async getRewardInventory() {
+      return buildRewardInventory(getCurrentEvent());
+    },
+
+    async updateRewardConfig(update: RewardPolicyUpdate) {
+      const validationErrors = validateRewardPolicyUpdate(update);
+      const firstError = Object.values(validationErrors)[0];
+      if (firstError) {
+        throw new Error(firstError);
+      }
+
+      const updated = updateCurrentEvent((record) => {
+        const nextItems = record.rewardItems.map((existing) => {
+          const patch = update.items.find((item) => item.rewardId === existing.rewardId);
+          if (!patch) {
+            return existing;
+          }
+          const alreadyClaimed = existing.claimedBeforeWindow + existing.claimedInCurrentWindow;
+          if (patch.initialStock < alreadyClaimed) {
+            throw new Error(
+              `Initial stock for ${existing.name} cannot be less than already claimed (${alreadyClaimed})`,
+            );
+          }
+          return {
+            ...existing,
+            initialStock: patch.initialStock,
+            thresholdDescription: patch.thresholdDescription.trim(),
+            enabled: patch.enabled,
+          };
+        });
+
+        const nextWindowIndex = Math.min(record.rewardCurrentWindowIndex, update.totalWindows - 1);
+
+        return {
+          ...record,
+          rewardEventDurationMs: update.eventDurationMs,
+          rewardTotalWindows: update.totalWindows,
+          rewardCurrentWindowIndex: Math.max(0, nextWindowIndex),
+          rewardItems: nextItems,
+        };
+      });
+
+      return buildRewardInventory(updated);
     },
 
     async getRewardClaims() {
+      const current = getCurrentEvent();
+      const inventory = buildRewardInventory(current);
+
       return claims
-        .filter((claim) => claim.eventId === settings.eventId)
-        .map((claim) => ({ ...claim }));
+        .filter((claim) => claim.eventId === current.summary.eventId)
+        .map((claim) => {
+          if (claim.status === 'claimed') {
+            return { ...claim };
+          }
+          const item = inventory.items.find((candidate) => candidate.rewardId === claim.rewardId);
+          if (!item || item.availability === 'unavailable') {
+            return { ...claim, status: 'unavailable' as const };
+          }
+          return { ...claim };
+        });
     },
 
     async confirmRewardClaim(claimId) {
@@ -495,19 +850,36 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         throw new Error('Participant already claimed a physical reward in this event');
       }
 
-      const reward = rewardItems.find((item) => item.rewardId === target.rewardId);
-      if (!reward || reward.remainingStock <= 0 || reward.currentWindowRemaining <= 0) {
+      const eventRecord = events.find((record) => record.summary.eventId === target.eventId);
+      if (!eventRecord) {
+        throw new Error(`Event not found: ${target.eventId}`);
+      }
+
+      const rewardConfig = eventRecord.rewardItems.find((item) => item.rewardId === target.rewardId);
+      if (!rewardConfig) {
+        throw new Error(`Reward not found: ${target.rewardId}`);
+      }
+
+      const projected = projectRewardItem(
+        rewardConfig,
+        eventRecord.rewardTotalWindows,
+        eventRecord.rewardCurrentWindowIndex,
+      );
+      if (projected.availability === 'unavailable') {
         throw new Error('Reward stock exhausted for the current window');
       }
 
-      rewardItems = rewardItems.map((item) =>
-        item.rewardId === reward.rewardId
+      events = events.map((record) =>
+        record.summary.eventId === eventRecord.summary.eventId
           ? {
-              ...item,
-              remainingStock: item.remainingStock - 1,
-              currentWindowRemaining: item.currentWindowRemaining - 1,
+              ...record,
+              rewardItems: record.rewardItems.map((item) =>
+                item.rewardId === target.rewardId
+                  ? { ...item, claimedInCurrentWindow: item.claimedInCurrentWindow + 1 }
+                  : item,
+              ),
             }
-          : item,
+          : record,
       );
 
       const updated: RewardClaim = {
@@ -524,11 +896,14 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     },
 
     async getOfflineResults() {
-      return offlineImports.map((entry) => ({ ...entry }));
+      return offlineImports
+        .filter((entry) => entry.eventId === currentEventId)
+        .map((entry) => ({ ...entry }));
     },
 
     async importOfflineResult(rawPayload) {
-      const parsed = parseOfflinePayload(rawPayload, settings.eventId);
+      const current = getCurrentEvent();
+      const parsed = parseOfflinePayload(rawPayload, current.summary.eventId);
       const isDuplicate =
         offlineImports.some((entry) => entry.sessionId === parsed.sessionId) ||
         results.some((entry) => entry.sessionId === parsed.sessionId);
@@ -543,7 +918,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
           difficulty: parsed.difficulty,
           claimedElapsedMs: parsed.elapsedMs,
           claimedStrikes: parsed.strikes,
-          claimedScoreMs: parsed.elapsedMs + parsed.strikes * settings.strikePenaltyMs,
+          claimedScoreMs: parsed.elapsedMs + parsed.strikes * current.settings.strikePenaltyMs,
           replayedValid: false,
           validationErrors: ['Session result already imported'],
           status: 'duplicate',
@@ -561,7 +936,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         difficulty: parsed.difficulty,
         claimedElapsedMs: parsed.elapsedMs,
         claimedStrikes: parsed.strikes,
-        claimedScoreMs: parsed.elapsedMs + parsed.strikes * settings.strikePenaltyMs,
+        claimedScoreMs: parsed.elapsedMs + parsed.strikes * current.settings.strikePenaltyMs,
         replayedValid: parsed.valid,
         validationErrors: parsed.errors,
         status: parsed.valid ? 'pending' : 'rejected',
@@ -581,6 +956,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         throw new Error(`Only pending imports can be approved (current: ${target.status})`);
       }
 
+      const current = getCurrentEvent();
       const reviewedAtMs = nowMs();
       const updated: OfflineResultImport = {
         ...target,
@@ -601,7 +977,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
           outcome: 'solved',
           elapsedMs: target.claimedElapsedMs,
           strikes: target.claimedStrikes,
-          penaltyMs: target.claimedStrikes * settings.strikePenaltyMs,
+          penaltyMs: target.claimedStrikes * current.settings.strikePenaltyMs,
           scoreMs: target.claimedScoreMs,
           source: 'offline-qr',
           completedAtMs: reviewedAtMs,
@@ -628,7 +1004,8 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     },
 
     async getEventStats(): Promise<EventStats> {
-      const eventResults = results.filter((row) => row.eventId === settings.eventId);
+      const current = getCurrentEvent();
+      const eventResults = results.filter((row) => row.eventId === current.summary.eventId);
       const solved = eventResults.filter((row) => row.outcome === 'solved');
       const failed = eventResults.filter((row) => row.outcome === 'failed');
       const participantCounts = new Map<string, number>();
@@ -643,9 +1020,10 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         solved.length > 0
           ? Math.round(solved.reduce((sum, row) => sum + row.elapsedMs, 0) / solved.length)
           : null;
+      const inventory = buildRewardInventory(current);
 
       return {
-        eventId: settings.eventId,
+        eventId: current.summary.eventId,
         totalRounds: eventResults.length,
         solvedRounds: solved.length,
         failedRounds: failed.length,
@@ -653,7 +1031,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         averageCompletionMs,
         uniqueParticipants: participantCounts.size,
         repeatPlays,
-        stockSummary: rewardItems.map((item) => ({
+        stockSummary: inventory.items.map((item) => ({
           rewardId: item.rewardId,
           name: item.name,
           initialStock: item.initialStock,
@@ -665,7 +1043,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     async exportStatsCsv() {
       const header = 'sessionId,eventId,playerName,mode,difficulty,outcome,elapsedMs,strikes,scoreMs,source';
       const rows = results
-        .filter((row) => row.eventId === settings.eventId)
+        .filter((row) => row.eventId === currentEventId)
         .map((row) =>
           [
             row.sessionId,
