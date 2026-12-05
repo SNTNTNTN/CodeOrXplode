@@ -23,6 +23,7 @@ Root config (`package.json`, `tsconfig.base.json`, CI, this file) affects everyo
 5. Return the diff, the commands you ran, and their results.
 6. A human reviews the change before anything is committed.
 7. `packages/game-engine` stays pure TypeScript: no imports of React, the DOM or networking (no `fetch`, sockets, `window`, `document`).
+8. Write self-documenting code with no explanatory comments, JSDoc blocks, or `TODO`s; only strictly required tooling directives are allowed (see `.agents/skills/no-code-comments`).
 
 ## TypeScript naming conventions
 
@@ -41,6 +42,7 @@ Root config (`package.json`, `tsconfig.base.json`, CI, this file) affects everyo
 ## Git workflow
 
 - Work on feature branches, never directly on `main` (see `.agents/skills/branch-naming`).
+- Use single-line conventional commits in English with no body and no AI attribution (see `.agents/skills/commit-style`).
 - Pull request title starts with the task ID, e.g. `F01: monorepo skeleton`.
 - After a blocking task is merged, update your branch:
 
