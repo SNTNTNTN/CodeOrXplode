@@ -81,6 +81,17 @@
   border-radius: 4px;
 }
 
+.booth-live-banner {
+  font-family: var(--jb-font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--jb-green);
+  border: 1px solid #154d34;
+  background: #0a2016;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+}
+
 .booth-tabs {
   display: inline-flex;
   flex-wrap: wrap;

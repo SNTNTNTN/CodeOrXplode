@@ -95,7 +95,11 @@ export function LeaderboardView({
         </div>
 
         <div className="leaderboard-header-actions">
-          {adapter.isMock ? <span className="leaderboard-mock-badge">DEV MOCK DATA</span> : null}
+          {adapter.isMock ? (
+            <span className="leaderboard-mock-badge">DEV MOCK DATA</span>
+          ) : (
+            <span className="leaderboard-live-badge">LIVE</span>
+          )}
           <div className="leaderboard-filters" role="group" aria-label="Difficulty filter">
             {DIFFICULTIES.map((level) => (
               <button

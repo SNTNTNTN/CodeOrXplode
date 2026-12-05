@@ -267,6 +267,17 @@
   font-weight: 700;
 }
 
+.leaderboard-live-badge {
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+  background: #0a2016;
+  border: 1px solid #154d34;
+  color: var(--jb-green);
+  font-family: var(--jb-font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 .leaderboard-source {
   display: inline-block;
   padding: 0.15rem 0.48rem;

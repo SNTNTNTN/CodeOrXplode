@@ -10,10 +10,17 @@ import { formatScoreSeconds } from '../leaderboard/leaderboard-ranking';
 import { AnimatedBombVisual } from './AnimatedBombVisual';
 import { JoinQrCode } from './JoinQrCode';
 import jetbrainsMonoWhite from './assets/jetbrains-mono-white.svg';
-import { DEFAULT_STALE_THRESHOLD_MS, isSnapshotStale } from './spectator-clock';
+import {
+  DEFAULT_STALE_THRESHOLD_MS,
+  computeRemainingMs,
+  computeServerOffsetMs,
+  formatSpectatorTimer,
+  isSnapshotStale,
+} from './spectator-clock';
 import './spectator.css';
 
 const DIFFICULTIES: readonly DifficultyLevel[] = ['easy', 'normal', 'hard'];
+const CRITICAL_REMAINING_MS = 30_000;
 
 export interface SpectatorViewProps {
   readonly adapter?: BoothAdapter;
@@ -36,6 +43,7 @@ export function SpectatorView({
   const [lastReceivedAtMs, setLastReceivedAtMs] = useState<number | null>(
     initialSnapshot ? initialSnapshot.serverTimeMs : null,
   );
+  const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
   const [nowMs, setNowMs] = useState<number>(() => initialSnapshot?.serverTimeMs ?? Date.now());
 
   const loadLeaderboard = useCallback(
@@ -62,6 +70,7 @@ export function SpectatorView({
       const clientNow = Date.now();
       setSnapshot(next);
       setLastReceivedAtMs(clientNow);
+      setServerOffsetMs(computeServerOffsetMs(next.serverTimeMs, clientNow));
       setNowMs(clientNow);
       setErrorMessage(null);
     };
@@ -94,18 +103,21 @@ export function SpectatorView({
     };
   }, [adapter, difficulty, initialEntries, loadLeaderboard]);
 
+  const featuredSession = snapshot?.featuredSession ?? null;
+  const isPlaying = featuredSession?.status === 'playing';
+
   useEffect(() => {
-    if (adapter.isMock) {
+    if (adapter.isMock && !isPlaying) {
       return undefined;
     }
     const intervalHandle = window.setInterval(() => {
       setNowMs(Date.now());
-    }, 1000);
+    }, isPlaying ? 250 : 1000);
 
     return () => {
       window.clearInterval(intervalHandle);
     };
-  }, [adapter.isMock]);
+  }, [adapter.isMock, isPlaying]);
 
   const isStale =
     snapshot !== null &&
@@ -124,6 +136,21 @@ export function SpectatorView({
 
   const activePlayerCount = snapshot?.activeSessions.length ?? 0;
   const joinPath = snapshot?.joinPath ?? '/play';
+  const remainingMs =
+    isPlaying && featuredSession
+      ? computeRemainingMs(featuredSession.deadlineAtMs, nowMs, serverOffsetMs)
+      : null;
+  const formattedTimer = remainingMs !== null ? formatSpectatorTimer(remainingMs) : '03:00';
+  const isCritical =
+    isPlaying &&
+    featuredSession !== null &&
+    ((remainingMs !== null && remainingMs <= CRITICAL_REMAINING_MS) ||
+      featuredSession.strikes >= Math.max(1, featuredSession.maxStrikes - 1));
+  const bombMode = isPlaying ? (isCritical ? 'critical' : 'playing') : 'idle';
+  const latestFeaturedEvent =
+    isPlaying && featuredSession
+      ? snapshot?.recentModuleEvents.find((event) => event.sessionId === featuredSession.sessionId) ?? null
+      : null;
 
   return (
     <div className="spectator-shell">
@@ -166,10 +193,34 @@ export function SpectatorView({
             <p className="spectator-cta-meta">
               Solo challenge · 3 strikes max · +15s penalty per strike
             </p>
+            {isPlaying && featuredSession ? (
+              <div className={`spectator-live-strip ${isCritical ? 'spectator-live-critical' : ''}`}>
+                <span className="spectator-live-pill">LIVE</span>
+                <strong className="spectator-live-player">{featuredSession.playerName}</strong>
+                <span className="spectator-live-timer">{formattedTimer}</span>
+                <span className="spectator-live-metric">
+                  {featuredSession.solvedModules}/{featuredSession.totalModules} modules
+                </span>
+                <span className="spectator-live-metric">
+                  {featuredSession.strikes}/{featuredSession.maxStrikes} strikes
+                </span>
+                {latestFeaturedEvent ? (
+                  <span className="spectator-live-event">{latestFeaturedEvent.summary}</span>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div className="spectator-hero-center">
-            <AnimatedBombVisual mode="idle" activeCount={activePlayerCount} />
+            <AnimatedBombVisual
+              mode={bombMode}
+              activeCount={activePlayerCount}
+              timerText={formattedTimer}
+              strikes={isPlaying && featuredSession ? featuredSession.strikes : 1}
+              maxStrikes={isPlaying && featuredSession ? featuredSession.maxStrikes : 3}
+              solvedModules={isPlaying && featuredSession ? featuredSession.solvedModules : 2}
+              totalModules={isPlaying && featuredSession ? featuredSession.totalModules : 4}
+            />
           </div>
 
           <div className="spectator-hero-footer">

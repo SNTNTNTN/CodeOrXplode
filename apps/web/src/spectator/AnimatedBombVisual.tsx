@@ -3,13 +3,21 @@ export interface AnimatedBombVisualProps {
   readonly strikes?: number;
   readonly maxStrikes?: number;
   readonly activeCount?: number;
+  readonly timerText?: string;
+  readonly solvedModules?: number;
+  readonly totalModules?: number;
 }
 
 export function AnimatedBombVisual({
   mode = 'idle',
   strikes = 1,
   maxStrikes = 3,
+  timerText = '03:00',
+  solvedModules = 2,
+  totalModules = 4,
 }: AnimatedBombVisualProps) {
+  const barCount = Math.max(1, totalModules);
+
   return (
     <div className={`jb-bomb-stage jb-bomb-${mode}`} aria-hidden="true">
       <div className="jb-cube-scene">
@@ -27,12 +35,14 @@ export function AnimatedBombVisual({
                 ))}
               </div>
             </div>
-            <div className="jb-face-timer">03:00</div>
-            <div className="jb-face-bars">
-              <span className="jb-face-bar jb-face-bar-solved" />
-              <span className="jb-face-bar jb-face-bar-solved" />
-              <span className="jb-face-bar" />
-              <span className="jb-face-bar" />
+            <div className="jb-face-timer">{timerText}</div>
+            <div className="jb-face-bars" style={{ gridTemplateColumns: `repeat(${barCount}, 1fr)` }}>
+              {Array.from({ length: barCount }, (_, index) => (
+                <span
+                  key={index}
+                  className={`jb-face-bar ${index < solvedModules ? 'jb-face-bar-solved' : ''}`}
+                />
+              ))}
             </div>
           </div>
 
