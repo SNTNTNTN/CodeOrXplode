@@ -6,6 +6,15 @@
   font-family: system-ui, -apple-system, sans-serif;
 }
 
+.booth-login-card {
+  max-width: 460px;
+  margin: 3rem auto;
+  padding: 1.75rem;
+  background: #1c2028;
+  border: 1px solid #2b303a;
+  border-radius: 12px;
+}
+
 .booth-header {
   display: flex;
   flex-wrap: wrap;
@@ -17,7 +26,8 @@
   border-bottom: 1px solid #2b303a;
 }
 
-.booth-header h1 {
+.booth-header h1,
+.booth-login-card h1 {
   margin: 0;
   font-size: 1.5rem;
 }
@@ -58,12 +68,17 @@
   color: #14161a;
 }
 
+.booth-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
 .booth-section {
   background: #1c2028;
   border: 1px solid #2b303a;
   border-radius: 12px;
   padding: 1.25rem;
-  margin-bottom: 1.25rem;
 }
 
 .booth-section-header {
@@ -72,7 +87,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.9rem;
 }
 
 .booth-section h2,
@@ -80,11 +95,120 @@
   margin: 0 0 0.75rem;
 }
 
+.booth-section h3 {
+  margin-top: 1.25rem;
+}
+
+.booth-event-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+
+.booth-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: flex-end;
+}
+
+.booth-inline-form .booth-field {
+  flex: 1;
+  min-width: 190px;
+}
+
+.booth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.booth-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.9rem;
+}
+
+.booth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.booth-input {
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #3c4352;
+  background: #14161a;
+  color: #e6eaf2;
+  font-size: 0.95rem;
+}
+
+.booth-fieldset {
+  border: 1px solid #2b303a;
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  margin: 0;
+}
+
+.booth-fieldset legend {
+  padding: 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.booth-checkbox-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 0.35rem;
+}
+
+.booth-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.booth-field-error {
+  color: #fca5a5;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
 .booth-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  margin-top: 1rem;
+  margin-top: 0.75rem;
+}
+
+.booth-inline-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.booth-confirm-box {
+  margin-top: 0.9rem;
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  background: #2b1416;
+  border: 1px solid #ef4444;
+  color: #fecaca;
+}
+
+.booth-confirm-box p {
+  margin: 0 0 0.5rem;
 }
 
 .booth-btn {
@@ -116,16 +240,15 @@
 
 .booth-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 0.9rem;
-  margin-bottom: 1.25rem;
 }
 
 .booth-card {
   background: #14161a;
   border: 1px solid #2b303a;
   border-radius: 10px;
-  padding: 0.9rem;
+  padding: 0.95rem;
 }
 
 .booth-card-top {
@@ -133,12 +256,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
 }
 
 .booth-kv {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 0.6rem;
   margin: 0.6rem 0 0;
 }
@@ -231,13 +354,26 @@
   color: #fecaca;
 }
 
-.booth-muted {
-  color: #94a3b8;
+.booth-success {
+  margin-bottom: 0.75rem;
+  padding: 0.7rem 0.95rem;
+  border-radius: 8px;
+  background: #064e3b;
+  border: 1px solid #10b981;
+  color: #d1fae5;
+  font-size: 0.9rem;
 }
 
-.booth-module-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+.booth-hint {
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  background: #14161a;
+  border: 1px solid #334155;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+}
+
+.booth-muted {
+  color: #94a3b8;
 }

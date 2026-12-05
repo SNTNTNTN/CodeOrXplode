@@ -8,11 +8,15 @@ export type SessionStatus = 'waiting' | 'playing' | 'solved' | 'failed';
 
 export type ClaimStatus = 'eligible' | 'pending' | 'claimed' | 'unavailable';
 
+export type RewardAvailability = 'available' | 'unavailable';
+
 export type OfflineResultStatus = 'pending' | 'approved' | 'rejected' | 'duplicate';
 
 export type ResultSource = 'online' | 'offline-qr';
 
 export type ConnectionState = 'live' | 'stale' | 'offline';
+
+export type EventStatus = 'active' | 'closed';
 
 export const DEFAULT_STRIKE_PENALTY_MS = 15_000;
 
@@ -21,6 +25,29 @@ export const DEFAULT_MODULE_COUNT_BY_DIFFICULTY: Record<DifficultyLevel, number>
   normal: 4,
   hard: 5,
 };
+
+export interface AdminAuthState {
+  readonly authenticated: boolean;
+  readonly expiresAtMs: number | null;
+  readonly mockPasswordHint?: string;
+}
+
+export type AdminLoginResult =
+  | { readonly ok: true; readonly token: string; readonly expiresAtMs: number }
+  | {
+      readonly ok: false;
+      readonly reason: 'disabled' | 'invalid' | 'rate-limited';
+      readonly message: string;
+      readonly retryAfterMs?: number;
+    };
+
+export interface EventSummary {
+  readonly eventId: string;
+  readonly eventName: string;
+  readonly status: EventStatus;
+  readonly createdAtMs: number;
+  readonly closedAtMs?: number;
+}
 
 export interface ModuleCatalogEntry {
   readonly moduleType: ModuleType;
@@ -47,7 +74,9 @@ export interface RewardItem {
   readonly initialStock: number;
   readonly remainingStock: number;
   readonly currentWindowQuota: number;
+  readonly carryoverFromPrevious: number;
   readonly currentWindowRemaining: number;
+  readonly availability: RewardAvailability;
   readonly thresholdDescription: string;
   readonly enabled: boolean;
 }
@@ -64,6 +93,19 @@ export interface RewardInventorySummary {
   readonly eventId: string;
   readonly windows: RewardWindowConfig;
   readonly items: readonly RewardItem[];
+}
+
+export interface RewardItemConfigUpdate {
+  readonly rewardId: string;
+  readonly initialStock: number;
+  readonly thresholdDescription: string;
+  readonly enabled: boolean;
+}
+
+export interface RewardPolicyUpdate {
+  readonly eventDurationMs: number;
+  readonly totalWindows: number;
+  readonly items: readonly RewardItemConfigUpdate[];
 }
 
 export interface RewardClaim {
@@ -187,6 +229,13 @@ export type SpectatorListener = (snapshot: SpectatorSnapshot) => void;
 
 export interface BoothAdapter {
   readonly isMock: boolean;
+  getAuthState(): Promise<AdminAuthState>;
+  loginAdmin(password: string): Promise<AdminLoginResult>;
+  logoutAdmin(): Promise<void>;
+  listEvents(): Promise<readonly EventSummary[]>;
+  createEvent(eventName: string): Promise<DraftEventSettings>;
+  selectEvent(eventId: string): Promise<DraftEventSettings>;
+  closeEvent(eventId: string): Promise<void>;
   getModuleCatalog(): Promise<readonly ModuleCatalogEntry[]>;
   getSettings(): Promise<DraftEventSettings>;
   updateSettings(patch: Partial<Omit<DraftEventSettings, 'eventId'>>): Promise<DraftEventSettings>;
@@ -196,6 +245,7 @@ export interface BoothAdapter {
   resetEvent(newEventName?: string): Promise<DraftEventSettings>;
   selectFeaturedSession(sessionId: string | null): Promise<void>;
   getRewardInventory(): Promise<RewardInventorySummary>;
+  updateRewardConfig(update: RewardPolicyUpdate): Promise<RewardInventorySummary>;
   getRewardClaims(): Promise<readonly RewardClaim[]>;
   confirmRewardClaim(claimId: string): Promise<RewardClaim>;
   getLeaderboard(query?: LeaderboardQuery): Promise<readonly LeaderboardEntry[]>;
