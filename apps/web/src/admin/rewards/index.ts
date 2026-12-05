@@ -1,2 +1,2 @@
-// TODO: admin/rewards (owner: Member 4, Booth)
-export {};
+export { RewardsOverview } from './RewardsOverview';
+export type { RewardsOverviewProps } from './RewardsOverview';
