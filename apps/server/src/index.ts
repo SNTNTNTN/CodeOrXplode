@@ -1,42 +1,125 @@
-import { createServer as createHttpServer } from 'node:http';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
 import { Server as SocketIOServer } from 'socket.io';
+import { checkDatabase, DEFAULT_DB_PATH, openDatabase, runMigrations, type Db } from './database/index.js';
+import { listLanAddresses } from './network.js';
 
-// apps/server/{src,dist}/index -> apps/web/dist
-const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
+export const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
-export function createServer() {
+export interface TlsFiles {
+  certPath: string;
+  keyPath: string;
+}
+
+export interface ServerOptions {
+  dbPath?: string;
+  webDist?: string;
+  tls?: TlsFiles;
+}
+
+export interface CodeOrXplodeServer {
+  app: express.Express;
+  httpServer: HttpServer;
+  io: SocketIOServer;
+  db: Db;
+  close: () => Promise<void>;
+}
+
+export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
+  const startedAt = Date.now();
+  const webDist = options.webDist ?? WEB_DIST;
+  const db: Db = openDatabase(options.dbPath ?? DEFAULT_DB_PATH);
+  runMigrations(db);
+
   const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    const dbOk = checkDatabase(db);
+    res.status(dbOk ? 200 : 503).json({
+      status: dbOk ? 'ok' : 'error',
+      db: dbOk ? 'ok' : 'error',
+      uptimeMs: Date.now() - startedAt,
+    });
   });
 
-  // TODO: mount API routes (src/api)
-
-  app.use(express.static(WEB_DIST));
-  // SPA fallback so client-side routes (/game, /admin, ...) resolve to index.html.
+  app.use(express.static(webDist));
   app.get('*', (_req, res, next) => {
-    res.sendFile(path.join(WEB_DIST, 'index.html'), (err) => {
+    res.sendFile(path.join(webDist, 'index.html'), (err) => {
       if (err) next();
     });
   });
 
-  const httpServer = createHttpServer(app);
+  const httpServer: HttpServer = options.tls
+    ? createHttpsServer(
+        { cert: readFileSync(options.tls.certPath), key: readFileSync(options.tls.keyPath) },
+        app,
+      )
+    : createHttpServer(app);
   const io = new SocketIOServer(httpServer);
-  // TODO: register socket handlers (src/sockets)
 
-  return { app, httpServer, io };
+  async function close(): Promise<void> {
+    await new Promise<void>((resolve) => io.close(() => resolve()));
+    if (db.open) db.close();
+  }
+
+  return { app, httpServer, io, db, close };
+}
+
+function readTlsFromEnv(env: NodeJS.ProcessEnv): TlsFiles | undefined {
+  const certPath = env.TLS_CERT;
+  const keyPath = env.TLS_KEY;
+  if (!certPath && !keyPath) return undefined;
+  if (!certPath || !keyPath) {
+    throw new Error('Set both TLS_CERT and TLS_KEY to enable HTTPS, or neither for HTTP.');
+  }
+  return { certPath, keyPath };
+}
+
+function start(): void {
+  const port = Number(process.env.PORT ?? 3000);
+  const host = process.env.HOST ?? '0.0.0.0';
+  const tls = readTlsFromEnv(process.env);
+  const dbPath = process.env.DB_PATH ?? DEFAULT_DB_PATH;
+  const server = createServer({ dbPath, tls });
+  const protocol = tls ? 'https' : 'http';
+
+  if (!existsSync(path.join(WEB_DIST, 'index.html'))) {
+    console.warn(`web build not found at ${WEB_DIST}; run "npm run build" to serve the app`);
+  }
+
+  server.httpServer.listen(port, host, () => {
+    console.log(`database: ${dbPath}`);
+    console.log(`server listening on ${protocol}://localhost:${port}`);
+    for (const address of listLanAddresses()) {
+      console.log(`  on your network: ${protocol}://${address}:${port}`);
+    }
+  });
+
+  let shuttingDown = false;
+  const shutdown = (signal: NodeJS.Signals) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`${signal} received, shutting down`);
+    server.close().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        console.error(error);
+        process.exit(1);
+      },
+    );
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
 const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isMain) {
-  const port = Number(process.env.PORT ?? 3000);
-  const { httpServer } = createServer();
-  httpServer.listen(port, () => {
-    console.log(`server listening on http://localhost:${port}`);
-  });
+  start();
 }
