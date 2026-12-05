@@ -17,7 +17,7 @@ function intersectCircle(origin: Point, direction: Point, center: Point, radius:
   const x = center.x - origin.x;
   const y = center.y - origin.y;
   const projection = x * direction.x + y * direction.y;
-  const discriminant = radius ** 2 - (x ** 2 + y ** 2 - projection ** 2);
+  const discriminant = radius * radius - (x * x + y * y - projection * projection);
   if (discriminant < 0 || projection <= 0) return Infinity;
   return Math.max(0, projection - Math.sqrt(discriminant));
 }

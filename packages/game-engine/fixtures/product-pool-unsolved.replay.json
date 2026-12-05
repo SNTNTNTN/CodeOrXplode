@@ -1,0 +1,123 @@
+{
+  "cases": [
+    "a valid shot that pots nothing leaves a settled table with moved balls",
+    "a shot that pots JB and then a wrong product adds one strike and respawns JB",
+    "the round expires at the deadline with the last settled table as the final snapshot"
+  ],
+  "replay": {
+    "format": "codeorxplode.engine-replay",
+    "formatVersion": 1,
+    "engineVersion": "1.0.0",
+    "sessionId": "g07-product-pool-unsolved",
+    "seed": "g07-pool-20",
+    "moduleId": "product-pool",
+    "settings": {
+      "durationMs": 30000,
+      "maxStrikes": 3,
+      "strikePenaltyMs": 10000,
+      "mode": "duo",
+      "difficulty": "easy"
+    },
+    "startedAt": 1765000000000,
+    "endAtMs": 30000,
+    "actions": [
+      {
+        "actionId": "neutral",
+        "moduleId": "product-pool",
+        "revision": 0,
+        "atMs": 2000,
+        "payload": {
+          "angle": 1.4084073464102067,
+          "power": 0.35
+        }
+      },
+      {
+        "actionId": "two-pockets",
+        "moduleId": "product-pool",
+        "revision": 1,
+        "atMs": 6000,
+        "payload": {
+          "angle": -0.819592653589793,
+          "power": 1
+        }
+      }
+    ]
+  },
+  "expected": {
+    "engineVersion": "1.0.0",
+    "moduleId": "product-pool",
+    "status": "failed",
+    "reason": "expired",
+    "strikes": 1,
+    "revision": 2,
+    "scoreMs": 40000,
+    "endedAtMs": 30000,
+    "snapshot": {
+      "sessionId": "g07-product-pool-unsolved",
+      "revision": 2,
+      "engineVersion": "1.0.0",
+      "modules": [
+        {
+          "publicState": {
+            "prompt": "Which dedicated Java and Kotlin IDE should you use to refactor a Spring Boot service?",
+            "balls": [
+              {
+                "id": "DG",
+                "x": 262.0659067556262,
+                "y": 170.12589797377586
+              },
+              {
+                "id": "IJ",
+                "x": 106.25450609624386,
+                "y": 74.93320064246655
+              },
+              {
+                "id": "JB",
+                "x": 160,
+                "y": 180
+              },
+              {
+                "id": "TC",
+                "x": 380.9678396185926,
+                "y": 179.4154740139058
+              }
+            ],
+            "solved": false
+          },
+          "solution": "IJ",
+          "moduleId": "product-pool",
+          "seed": "[\"1.0.0\",\"g07-pool-20\",\"product-pool\"]"
+        }
+      ]
+    },
+    "actions": [
+      {
+        "actionId": "neutral",
+        "accepted": true,
+        "strike": false,
+        "solved": false,
+        "steps": 94,
+        "pocketed": []
+      },
+      {
+        "actionId": "two-pockets",
+        "accepted": true,
+        "strike": true,
+        "solved": false,
+        "steps": 154,
+        "pocketed": [
+          {
+            "step": 81,
+            "ballId": "JB",
+            "pocket": 2
+          },
+          {
+            "step": 154,
+            "ballId": "RD",
+            "pocket": 5
+          }
+        ]
+      }
+    ]
+  }
+}

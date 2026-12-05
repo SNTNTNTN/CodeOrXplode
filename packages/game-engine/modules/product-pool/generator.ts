@@ -1,3 +1,4 @@
+import { atan2, hypot } from '../../src/deterministic-math.js';
 import { simulateShot } from './physics.js';
 import { PRODUCTS, QUESTIONS, type ProductCode } from './questions.js';
 import { traceAim } from './raycast.js';
@@ -26,13 +27,13 @@ export function findDirectPot(balls: readonly Ball[], targetId: ProductCode): Po
   if (!cue || !target) return undefined;
 
   for (const pocket of POCKETS) {
-    const pocketDistance = Math.hypot(pocket.x - target.x, pocket.y - target.y);
+    const pocketDistance = hypot(pocket.x - target.x, pocket.y - target.y);
     if (pocketDistance === 0) continue;
     const ghost = {
       x: target.x - 2 * BALL_RADIUS * (pocket.x - target.x) / pocketDistance,
       y: target.y - 2 * BALL_RADIUS * (pocket.y - target.y) / pocketDistance,
     };
-    const angle = Math.atan2(ghost.y - cue.y, ghost.x - cue.x);
+    const angle = atan2(ghost.y - cue.y, ghost.x - cue.x);
     const guide = traceAim(cue, angle, balls);
     if (guide.contact?.ball.id !== targetId || guide.segments.length !== 1) continue;
 

@@ -1,3 +1,4 @@
+import { hypot } from '../../src/deterministic-math.js';
 import {
   BALL_RADIUS, compareIds, directionOf, distance, POCKET_RADIUS, POCKETS, TABLE_HEIGHT, TABLE_WIDTH,
   type Ball, type BallId, type Point, type PoolShot,
@@ -40,7 +41,7 @@ function reflectAtCushions(ball: MovingBall): void {
 function collide(first: MovingBall, second: MovingBall): void {
   const dx = second.x - first.x;
   const dy = second.y - first.y;
-  const separation = Math.hypot(dx, dy);
+  const separation = hypot(dx, dy);
   if (separation >= DIAMETER) return;
 
   const nx = separation === 0 ? 1 : dx / separation;
@@ -60,7 +61,7 @@ function collide(first: MovingBall, second: MovingBall): void {
 }
 
 function applyFriction(ball: MovingBall): void {
-  const speed = Math.hypot(ball.vx, ball.vy);
+  const speed = hypot(ball.vx, ball.vy);
   const retained = speed <= FRICTION_PER_STEP ? 0 : (speed - FRICTION_PER_STEP) / speed;
   ball.vx *= retained;
   ball.vy *= retained;

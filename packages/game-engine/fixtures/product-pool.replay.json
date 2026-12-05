@@ -1,0 +1,295 @@
+{
+  "cases": [
+    "a valid shot that pots nothing moves the table and is neutral",
+    "a valid shot during the previous shot's playback is rejected",
+    "an angle serialized from NaN as null is rejected",
+    "power above the allowed range is rejected",
+    "a payload of an unknown type is rejected",
+    "a payload with a client-reported pottedBalls field is rejected",
+    "an action for another module is rejected",
+    "a shot that pots JB and then a wrong product records both pockets in step order, adds one strike and respawns JB",
+    "a repeated actionId is rejected",
+    "a stale revision is rejected",
+    "a direct pot of the matching product solves the round",
+    "an action after the round ended is rejected"
+  ],
+  "replay": {
+    "format": "codeorxplode.engine-replay",
+    "formatVersion": 1,
+    "engineVersion": "1.0.0",
+    "sessionId": "g07-product-pool",
+    "seed": "g07-pool-20",
+    "moduleId": "product-pool",
+    "settings": {
+      "durationMs": 120000,
+      "maxStrikes": 3,
+      "strikePenaltyMs": 10000,
+      "mode": "solo",
+      "difficulty": "easy"
+    },
+    "startedAt": 1765000000000,
+    "endAtMs": null,
+    "actions": [
+      {
+        "actionId": "neutral",
+        "moduleId": "product-pool",
+        "revision": 0,
+        "atMs": 2000,
+        "payload": {
+          "angle": 1.4084073464102067,
+          "power": 0.35
+        }
+      },
+      {
+        "actionId": "during-playback",
+        "moduleId": "product-pool",
+        "revision": 0,
+        "atMs": 2500,
+        "payload": {
+          "angle": 0,
+          "power": 0.5
+        }
+      },
+      {
+        "actionId": "nan-angle",
+        "moduleId": "product-pool",
+        "revision": 1,
+        "atMs": 4000,
+        "payload": {
+          "angle": null,
+          "power": 0.5
+        }
+      },
+      {
+        "actionId": "out-of-range",
+        "moduleId": "product-pool",
+        "revision": 1,
+        "atMs": 4500,
+        "payload": {
+          "angle": 0,
+          "power": 1.5
+        }
+      },
+      {
+        "actionId": "unknown-type",
+        "moduleId": "product-pool",
+        "revision": 1,
+        "atMs": 5000,
+        "payload": "power-shot"
+      },
+      {
+        "actionId": "client-pots",
+        "moduleId": "product-pool",
+        "revision": 1,
+        "atMs": 5200,
+        "payload": {
+          "angle": 0,
+          "power": 0.5,
+          "pottedBalls": [
+            "IJ"
+          ]
+        }
+      },
+      {
+        "actionId": "other-module",
+        "moduleId": "function-shooter",
+        "revision": 1,
+        "atMs": 5500,
+        "payload": {
+          "angle": 0,
+          "power": 0.5
+        }
+      },
+      {
+        "actionId": "two-pockets",
+        "moduleId": "product-pool",
+        "revision": 1,
+        "atMs": 6000,
+        "payload": {
+          "angle": -0.819592653589793,
+          "power": 1
+        }
+      },
+      {
+        "actionId": "two-pockets",
+        "moduleId": "product-pool",
+        "revision": 2,
+        "atMs": 8000,
+        "payload": {
+          "angle": -1.851663573658434,
+          "power": 0.8
+        }
+      },
+      {
+        "actionId": "stale",
+        "moduleId": "product-pool",
+        "revision": 1,
+        "atMs": 8500,
+        "payload": {
+          "angle": -1.851663573658434,
+          "power": 0.8
+        }
+      },
+      {
+        "actionId": "solve",
+        "moduleId": "product-pool",
+        "revision": 2,
+        "atMs": 9000,
+        "payload": {
+          "angle": -1.851663573658434,
+          "power": 0.8
+        }
+      },
+      {
+        "actionId": "after-end",
+        "moduleId": "product-pool",
+        "revision": 3,
+        "atMs": 11000,
+        "payload": {
+          "angle": 0,
+          "power": 0.5
+        }
+      }
+    ]
+  },
+  "expected": {
+    "engineVersion": "1.0.0",
+    "moduleId": "product-pool",
+    "status": "solved",
+    "reason": "completed",
+    "strikes": 1,
+    "revision": 3,
+    "scoreMs": 19000,
+    "endedAtMs": 9000,
+    "snapshot": {
+      "sessionId": "g07-product-pool",
+      "revision": 3,
+      "engineVersion": "1.0.0",
+      "modules": [
+        {
+          "publicState": {
+            "prompt": "Which dedicated Java and Kotlin IDE should you use to refactor a Spring Boot service?",
+            "balls": [
+              {
+                "id": "DG",
+                "x": 262.0659067556262,
+                "y": 170.12589797377586
+              },
+              {
+                "id": "JB",
+                "x": 219.58532201624027,
+                "y": 77.29523750912853
+              },
+              {
+                "id": "TC",
+                "x": 380.9678396185926,
+                "y": 179.4154740139058
+              }
+            ],
+            "solved": true
+          },
+          "solution": "IJ",
+          "moduleId": "product-pool",
+          "seed": "[\"1.0.0\",\"g07-pool-20\",\"product-pool\"]"
+        }
+      ]
+    },
+    "actions": [
+      {
+        "actionId": "neutral",
+        "accepted": true,
+        "strike": false,
+        "solved": false,
+        "steps": 94,
+        "pocketed": []
+      },
+      {
+        "actionId": "during-playback",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "nan-angle",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "out-of-range",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "unknown-type",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "client-pots",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "other-module",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "two-pockets",
+        "accepted": true,
+        "strike": true,
+        "solved": false,
+        "steps": 154,
+        "pocketed": [
+          {
+            "step": 81,
+            "ballId": "JB",
+            "pocket": 2
+          },
+          {
+            "step": 154,
+            "ballId": "RD",
+            "pocket": 5
+          }
+        ]
+      },
+      {
+        "actionId": "two-pockets",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "stale",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "solve",
+        "accepted": true,
+        "strike": false,
+        "solved": true,
+        "steps": 157,
+        "pocketed": [
+          {
+            "step": 70,
+            "ballId": "IJ",
+            "pocket": 0
+          }
+        ]
+      },
+      {
+        "actionId": "after-end",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      }
+    ]
+  }
+}
