@@ -4,7 +4,15 @@ export type { PlayerSetupScreenProps } from './PlayerSetupScreen.js';
 export { LobbyScreen } from './LobbyScreen.js';
 export type { LobbyScreenProps } from './LobbyScreen.js';
 export { LobbyView } from './LobbyView.js';
-export { LOBBY_PARTICIPANT_PARAM, PLAYER_PATHS, buildJoinPath, buildLobbyPath } from './player-paths.js';
+export {
+  LOBBY_PARTICIPANT_PARAM,
+  OFFLINE_MODULE_PARAM,
+  PLAYER_PATHS,
+  buildJoinPath,
+  buildLobbyPath,
+  readGameNavigationState,
+} from './player-paths.js';
+export type { GameNavigationState } from './player-paths.js';
 export { SessionAdapterProvider, useSessionAdapter } from './session/SessionAdapterProvider.js';
 export type { SessionAdapter, SessionListener } from './session/session-adapter.js';
 export { createMockSessionAdapter } from './session/mock-session-adapter.js';
@@ -23,16 +31,27 @@ export type {
 } from './session/session-types.js';
 export { GameScreen } from './screen/GameScreen.js';
 export type { GameScreenProps } from './screen/GameScreen.js';
+export { RoundGameScreen, RoundLoading } from './screen/RoundGameScreen.js';
 export { PLAYABLE_MODULE_IDS } from './round/playable-modules.js';
 export { SEED_PARAM, createRoundSeed, resolveRoundSeed } from './round/round-seed.js';
 export {
-  DEFAULT_GAME_ENGINE,
   TEST_ROUND_SETTINGS,
-  createGameRound,
   formatRemainingTime,
+  fromOfflineRound,
+  fromSessionView,
   getGameRoundView,
-  startGameRound,
-  submitModuleAction,
-  tickGameRound,
 } from './round/game-round.js';
-export type { GameEngine, GameRound, GameRoundStatus, GameRoundView } from './round/game-round.js';
+export type {
+  ConnectionState,
+  GameRoundStatus,
+  GameRoundView,
+  RoundController,
+  RoundMode,
+  RoundModel,
+} from './round/game-round.js';
+export { SessionApiError, createSessionApi } from './round/session-api.js';
+export type { SessionApi, SessionView } from './round/session-api.js';
+export { bootstrapRound, parseReplayModuleId } from './round/round-bootstrap.js';
+export type { OfflineRoundSource, OnlineRoundSource, RoundSource } from './round/round-bootstrap.js';
+export { useRoundSource } from './round/useRoundSource.js';
+export type { OfflinePreparation, RoundSourceState } from './round/useRoundSource.js';

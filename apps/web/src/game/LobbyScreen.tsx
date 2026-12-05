@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { findParticipant } from './lobby-state.js';
 import { LobbyView } from './LobbyView.js';
 import { MockAdapterNotice } from './MockAdapterNotice.js';
-import { PLAYER_PATHS } from './player-paths.js';
+import { PLAYER_PATHS, type GameNavigationState } from './player-paths.js';
 import { useSessionAdapter } from './session/SessionAdapterProvider.js';
 import { SessionAdapterError, type PlayerSession } from './session/session-types.js';
 
@@ -91,7 +91,8 @@ export function LobbyScreen({ sessionId, participantId }: LobbyScreenProps) {
           if (viewer) {
             void runAction(() => adapter.startRound(sessionId, viewer.participantId)).then((session) => {
               if (session?.status === 'started') {
-                navigate(PLAYER_PATHS.game);
+                const state: GameNavigationState = { fresh: true, nickname: viewer.nickname };
+                navigate(PLAYER_PATHS.game, { state });
               }
             });
           }

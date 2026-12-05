@@ -24,6 +24,7 @@ const faceBaseStyle: CSSProperties = {
   background: THEME.surface,
   backfaceVisibility: 'hidden',
   WebkitBackfaceVisibility: 'hidden',
+  pointerEvents: 'auto',
 };
 
 export function DeviceCss3DView({ layout, face, orientation, transitioning, disabled, onSelectFace, onSelectModule }: DeviceRendererProps) {
@@ -53,12 +54,13 @@ export function DeviceCss3DView({ layout, face, orientation, transitioning, disa
           height: 'var(--cox-device-size)',
           transformStyle: 'preserve-3d',
           transform: CAMERA_TILT_CSS,
+          pointerEvents: 'none',
         }}
       >
         <div
           data-testid="device-body"
           data-face={face}
-          style={{ position: 'absolute', inset: 0, transformStyle: 'preserve-3d', transform: toCssMatrix3d(orientation) }}
+          style={{ position: 'absolute', inset: 0, transformStyle: 'preserve-3d', transform: toCssMatrix3d(orientation), pointerEvents: 'none' }}
         >
           {DEVICE_FACES.map((candidate) => {
             const placement = getFacePlacementTransform(candidate);
