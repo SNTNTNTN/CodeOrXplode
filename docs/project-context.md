@@ -302,9 +302,9 @@ Suggested companion documents: `AGENTS.md` (agent editing rules), `docs/contract
 | Area | Status | Evidence / owner note |
 |---|---|---|
 | Skeleton and contracts | F01 merged. Shared integration target documented. | Initial skeleton in `412d32e`. |
-| Player UI and 3D | Route and container skeleton on main. | F02-F07 integration pending. |
-| Game engine and modules | G01 and G02 merged. G03 in local development at the last status check. | [G01 PR](https://github.com/SNTNTNTN/CodeOrXplode/pull/1), [G02 PR](https://github.com/SNTNTNTN/CodeOrXplode/pull/2) |
-| Server and offline | Server and PWA scaffolding on main. | Sessions, offline replay and QR import still pending on main. |
+| Player UI and 3D | F02 provides mobile navigation, a mock lobby and a shared module container. | [Mobile player flow](mobile-player-flow.md). 3D and live game integration are pending. |
+| Game engine and modules | G01, G02 and G03 merged. | [G01 PR](https://github.com/SNTNTNTN/CodeOrXplode/pull/1), [G02 PR](https://github.com/SNTNTNTN/CodeOrXplode/pull/2), [G03 PR](https://github.com/SNTNTNTN/CodeOrXplode/pull/4) |
+| Server and offline | SQLite startup, sessions REST API and real-time events are on main. | See [sessions API](sessions-api.md). Offline replay and QR import are pending. |
 | Booth/admin/rewards | Scaffolding on main. | Live integrations still pending on main. |
 | Acceptance tests and demo | Main build and test CI passed at `a9440d3`. | First integrated demo round pending. |
 
