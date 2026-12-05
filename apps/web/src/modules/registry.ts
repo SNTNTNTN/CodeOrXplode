@@ -1,5 +1,6 @@
 import type { StateValue } from '@codeorxplode/game-engine';
 import type { ComponentType } from 'react';
+import { CodeOutputModule } from './code-output/CodeOutputModule.js';
 import { FunctionShooterModule } from './function-shooter/FunctionShooterModule.js';
 import { HoldButtonModule } from './hold-button/HoldButtonModule.js';
 import { IdeInspectionModule } from './ide-inspection/IdeInspectionModule.js';
@@ -34,6 +35,7 @@ export interface ModuleRegistration {
 }
 
 export const moduleRegistry: Readonly<Partial<Record<string, ModuleRegistration>>> = {
+  'code-output': { label: 'Code Output', View: CodeOutputModule },
   'function-shooter': { label: 'Function Shooter', View: FunctionShooterModule },
   'hold-button': { label: 'Hold Button', View: HoldButtonModule },
   'ide-inspection': { label: 'IDE Inspection', View: IdeInspectionModule },
@@ -43,7 +45,7 @@ export const moduleRegistry: Readonly<Partial<Record<string, ModuleRegistration>
   'test-module': { label: 'Test Module', View: TestModule },
 };
 
-export const GAME_MODULE_IDS: readonly string[] = ['function-shooter', 'hold-button', 'ide-inspection', 'ide-keypad', 'letter-lock', 'product-pool'];
+export const GAME_MODULE_IDS: readonly string[] = ['code-output', 'function-shooter', 'hold-button', 'ide-inspection', 'ide-keypad', 'letter-lock', 'product-pool'];
 
 export const MODULE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(moduleRegistry).flatMap(([moduleId, registration]) => (registration ? [[moduleId, registration.label]] : [])),

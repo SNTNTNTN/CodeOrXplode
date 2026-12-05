@@ -1,4 +1,5 @@
 import type { GameSnapshot, ModuleAction, ModuleInstance } from '@codeorxplode/shared';
+import { codeOutput } from '../modules/code-output/definition.js';
 import { functionShooter } from '../modules/function-shooter/index.js';
 import { ideInspection } from '../modules/ide-inspection/definition.js';
 import { holdButton } from '../modules/hold-button/definition.js';
@@ -216,6 +217,6 @@ const testModule: ModuleDefinition = {
   },
 };
 
-export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, functionShooter, holdButton, ideInspection, ideKeypad, letterLock, productPool];
+export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, codeOutput, functionShooter, holdButton, ideInspection, ideKeypad, letterLock, productPool];
 
 export const { generate, reduceAction, validate, getPublicState, reduceRound } = createEngine(DEFAULT_MODULE_DEFINITIONS);
