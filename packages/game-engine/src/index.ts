@@ -1,4 +1,8 @@
 import type { GameSnapshot, ModuleAction, ModuleInstance } from '@codeorxplode/shared';
+import { createRoundReducer } from './round.js';
+
+export { createRound } from './round.js';
+export type { RoundEvent, RoundSettings, RoundState } from './round.js';
 
 export const ENGINE_VERSION = '1.0.0';
 
@@ -37,6 +41,8 @@ export interface ModuleDefinition {
   generate(random: () => number): ModuleState;
   validate(publicState: StateValue, solution: StateValue, payload: unknown): boolean;
   reduceAction(publicState: StateValue, payload: unknown): StateValue;
+  validateAttempt?(payload: unknown): boolean;
+  isSolved?(publicState: StateValue): boolean;
 }
 
 export function deriveModuleSeed(seed: string, moduleId: string, engineVersion = ENGINE_VERSION): string {
@@ -83,7 +89,7 @@ export function createEngine(definitions: readonly ModuleDefinition[], engineVer
     return { moduleId, seed: moduleSeed, publicState, solution };
   }
 
-  function findValidTarget(snapshot: EngineSnapshot, action: EngineAction) {
+  function findTarget(snapshot: EngineSnapshot, action: EngineAction) {
     requireSupportedVersion(snapshot);
     if (action.sessionId !== snapshot.sessionId || action.revision !== snapshot.revision) {
       return undefined;
@@ -91,11 +97,13 @@ export function createEngine(definitions: readonly ModuleDefinition[], engineVer
 
     const definition = registry.get(action.moduleId);
     const instance = snapshot.modules.find((module) => module.moduleId === action.moduleId);
-    if (!definition || !instance || !definition.validate(instance.publicState, instance.solution, action.payload)) {
-      return undefined;
-    }
+    return definition && instance ? { definition, instance } : undefined;
+  }
 
-    return { definition, instance };
+  function findValidTarget(snapshot: EngineSnapshot, action: EngineAction) {
+    const target = findTarget(snapshot, action);
+    return target?.definition.validate(target.instance.publicState, target.instance.solution, action.payload)
+      ? target : undefined;
   }
 
   function validate(snapshot: EngineSnapshot, action: EngineAction): boolean {
@@ -108,12 +116,15 @@ export function createEngine(definitions: readonly ModuleDefinition[], engineVer
       return snapshot;
     }
 
-    const publicState = target.definition.reduceAction(target.instance.publicState, action.payload);
+    return updateModule(snapshot, target.instance, target.definition.reduceAction(target.instance.publicState, action.payload));
+  }
+
+  function updateModule(snapshot: EngineSnapshot, instance: EngineModuleInstance, publicState: StateValue): EngineSnapshot {
     return {
       ...snapshot,
       revision: snapshot.revision + 1,
       modules: snapshot.modules.map((module) =>
-        module === target.instance ? { ...module, publicState } : module,
+        module === instance ? { ...module, publicState } : module,
       ),
     };
   }
@@ -128,13 +139,47 @@ export function createEngine(definitions: readonly ModuleDefinition[], engineVer
     };
   }
 
-  return { engineVersion, generate, validate, reduceAction, getPublicState };
+  const reduceRound = createRoundReducer((snapshot, action) => {
+    const target = findTarget(snapshot, action);
+    if (!target) {
+      return undefined;
+    }
+    const { definition, instance } = target;
+    if (definition.validateAttempt && !definition.validateAttempt(action.payload)) {
+      return undefined;
+    }
+    if (!definition.validate(instance.publicState, instance.solution, action.payload)) {
+      return definition.validateAttempt
+        ? { snapshot: { ...snapshot, revision: snapshot.revision + 1 }, hit: false, solved: false }
+        : undefined;
+    }
+    const publicState = definition.reduceAction(instance.publicState, action.payload);
+    return {
+      snapshot: updateModule(snapshot, instance, publicState),
+      hit: true,
+      solved: definition.isSolved?.(publicState) ?? false,
+    };
+  }, (snapshot) => {
+    requireSupportedVersion(snapshot);
+    return snapshot.modules
+      .filter((module) => registry.get(module.moduleId)?.isSolved?.(module.publicState))
+      .map((module) => module.moduleId);
+  });
+
+  return { engineVersion, generate, validate, reduceAction, getPublicState, reduceRound };
 }
 
 const testModule: ModuleDefinition = {
   moduleId: 'test-module',
   generate(random) {
     return { publicState: { solved: false }, solution: Math.floor(random() * 10) };
+  },
+  validateAttempt(payload) {
+    return typeof payload === 'number' && Number.isInteger(payload) && payload >= 0 && payload <= 9;
+  },
+  isSolved(publicState) {
+    return typeof publicState === 'object' && publicState !== null &&
+      'solved' in publicState && publicState.solved === true;
   },
   validate(publicState, solution, payload) {
     return typeof publicState === 'object'
@@ -148,4 +193,4 @@ const testModule: ModuleDefinition = {
   },
 };
 
-export const { generate, reduceAction, validate, getPublicState } = createEngine([testModule]);
+export const { generate, reduceAction, validate, getPublicState, reduceRound } = createEngine([testModule]);
