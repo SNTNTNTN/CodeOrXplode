@@ -35,9 +35,9 @@ Core principles:
 
 ## 3. Player journey and game modes
 
-1. A visitor sees the animated device, leaderboard and join QR on the booth display.
-2. They scan the QR, open the web application, enter a nickname or team name and choose Solo or Duo.
-3. Solo: one player controls the device and can switch to a manual. Duo: the Defuser controls the device and the Expert receives the manual on a separate phone; they communicate verbally. Join code/QR and readiness state identify the session.
+1. A visitor sees the animated device, leaderboard and join QR on the booth display. The QR is a fixed link to the web game, not a per-session code.
+2. They scan the QR, open the web application and enter a nickname. Once the admin has opened an event at the booth, each player starts their own round. Several sessions can run at the same time.
+3. Solo only for now: one player controls the device and can switch to a manual. Duo (a Defuser and an Expert on a separate phone) is postponed and is not part of the current scope.
 4. Before the timer starts, all necessary assets, rules and session data are available locally.
 5. The game generates a device configuration with a seed and selects modules from the enabled registry. Players may navigate between available faces and solve modules.
 6. Successful module completion updates progress; incorrect validated actions trigger strikes or time penalties according to game settings. A round ends when all required modules are solved, the deadline expires or the allowed mistake limit is reached.
@@ -113,9 +113,9 @@ Ideas, not committed scope: virtual dependency/color puzzle based on product sti
 
 ## 6. Ranking, difficulty and fairness
 
-Rank eligible successful rounds by score in milliseconds, computed as elapsed time plus the configured penalty per strike. The default penalty is 15,000 ms. Rank separately by event, mode and difficulty, with ties broken by fewer strikes, earlier recorded finish and session ID. Keep failed rounds for statistics.
+Score is elapsed time plus the configured penalty per strike (default 15 s), added once when the round ends. It is displayed in seconds with three decimals. Rank separately by event and difficulty: defused rounds first by lower score, then exploded rounds by more solved modules and fewer strikes. Results that are still equal are ties.
 
-Easy uses three module instances, Normal four and Hard five. Timer and strike limits remain configurable and need playtesting. Duo Normal is a suggested main competition category.
+Easy uses three module instances, Normal four and Hard five. Timer and strike limits remain configurable and need playtesting. Solo Normal is the main competition category while Duo is postponed.
 
 ## 7. Booth display and administration
 
@@ -125,7 +125,7 @@ Idle: prominent join QR, clear call to action, animated device, best score and l
 
 ### Admin panel
 
-One-click start and session reset; event name and duration; difficulty, active module types/count, time limit, mistake policy; rewards inventory, quotas and claims; leaderboard; QR result import and approval; live/basic statistics and CSV export. Separate session reset from destructive event reset and require confirmation where data may be lost. Protect administrative operations with authentication. Use real persisted data, not production mocks.
+One-click start and session reset; multiple events, each created with an admin-entered name that must be unique; event duration; difficulty, active module types/count, time limit, mistake policy; rewards inventory, quotas and claims; leaderboard; QR result import and approval; live/basic statistics and CSV export. Separate session reset from destructive event reset and require confirmation where data may be lost. Protect administrative operations with authentication. Use real persisted data, not production mocks.
 
 Statistics: games started/completed, success rate, average completion time, activity over time, module failures if recorded, rewards remaining, repeated play/unique participants only if a reliable identifier exists. Optional voluntary student-program link/contact opt-in; not required for gameplay. Collect minimal personal information.
 
@@ -133,7 +133,7 @@ Statistics: games started/completed, success rate, average completion time, acti
 
 Goal: reward good performance without exhausting all physical prizes early in the event. Proposed policy: configurable inventory for stickers and Kodee plush toys; split available stock into time-window quotas (e.g. four-hour windows) with remainder distribution and carryover. Bronze/silver can be based on successful completion or score thresholds; gold can go to top eligible teams in each interval. Participation can receive digital recognition. These are proposed reward rules, not organizer-specified quantities or final thresholds.
 
-A team result determines reward tier and each player receives an individual claim code. The server enforces inventory, single-use claims and one physical reward per participant per event. A browser-local participant ID supports MVP claims. Confirm stock and thresholds with booth staff.
+Rewards are per player; there are no teams for now. The player's result determines the reward tier and the player receives a single-use claim code. The server calculates quotas and carryover and enforces inventory and one physical reward per participant per event; the admin UI displays them. A browser-local participant ID supports MVP claims. Confirm stock and thresholds with booth staff.
 
 ## 9. Connectivity, persistence and offline mode
 
@@ -275,7 +275,7 @@ Live demo order: show booth idle/QR → play short round → show new seed and r
 | Slider ranges, steps, starting values | Must be agreed and tested for solvability |
 | Pool layout, physics constants, simultaneous capture | Must be tuned and tested |
 | Timer and strike limits | Tune in playtests. Scoring and ranking rules are recorded in the project decisions. |
-| Reward quantity, window, claim identity, team vs individual | Must confirm with staff |
+| Reward quantity and window | Must confirm with staff. Rewards are per player, identified by a browser-local participant ID. |
 | Local network/HTTPS and QR camera | Test early on real devices; fallback required |
 | Offline score authenticity and QR size | Known limitations; approval and bounded export |
 | Throughput and concurrent sessions | Measure; 500 attendees is event scale, not simultaneous users |
@@ -296,6 +296,7 @@ Suggested companion documents: `AGENTS.md` (agent editing rules), `docs/contract
 | 2026-12-05 | Nišan and Product Pool as initial modules | Confirmed module specs |
 | 2026-12-05 | Four subsystem owners, GitHub task gates, paid agents via Air | Initial implementation plan |
 | 2026-12-05 | Proposed shared TS engine, local server, PWA, SQLite and offline approval policy | Planning proposal; verify against current repo |
+| 2026-12-05 | Solo only (Duo postponed); fixed `/play` QR; admin opens events and players start their own rounds; several events and sessions run concurrently; per-player rewards; defused-first ranking with penalty added at the end | Backend and booth agreement; affects F05, B02, B05, A02–A04 |
 
 ### Implementation status (update as the project progresses)
 
