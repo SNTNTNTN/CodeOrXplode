@@ -6,6 +6,6 @@ The module shows a question number and one green letter card per letter of the a
 
 The UI sends the spelled word as the payload. A word that does not match the card count or uses a letter a card does not offer is rejected without a strike. Any other wrong word costs one strike, and the right word solves the module. G02 handles duplicate actions, stale revisions, the deadline and scoring.
 
-The module is registered in `DEFAULT_MODULE_DEFINITIONS`, the manual catalogue, the web `moduleRegistry` and `GAME_MODULE_IDS`, so practice rounds include it. Online rounds use the server's `PLAYABLE_MODULE_IDS`, which the Backend owner has to extend.
+The module is registered in `DEFAULT_MODULE_DEFINITIONS`, the manual catalogue, the web `moduleRegistry` and `GAME_MODULE_IDS`, so practice rounds include it. The server's `PLAYABLE_MODULE_IDS` includes it too, so online rounds draw it as well.
 
 Run `npm run dev` and open `/src/modules/letter-lock/playtest.html` on the Vite URL to play it alone with the manual. Add `?seed=example` to replay a specific puzzle. For a practice round with the whole device, open `/game?seed=x`.
