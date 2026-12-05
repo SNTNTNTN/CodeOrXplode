@@ -1,4 +1,5 @@
-// TODO: placeholder
+import { StartScreen } from '../game/index.js';
+
 export function HomePage() {
-  return <h1>Home</h1>;
+  return <StartScreen />;
 }
