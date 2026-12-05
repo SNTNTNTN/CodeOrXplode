@@ -1,2 +1,2 @@
-// TODO: product-pool module UI (owner: Member 2, Engine)
-export {};
+export { ProductPool } from './ProductPool.js';
+export type { ProductPoolProps } from './ProductPool.js';
