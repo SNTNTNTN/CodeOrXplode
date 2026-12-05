@@ -13,6 +13,10 @@
     "./replay": {
       "types": "./dist/src/replay/index.d.ts",
       "default": "./dist/src/replay/index.js"
+    },
+    "./function-shooter": {
+      "types": "./dist/modules/function-shooter/index.d.ts",
+      "default": "./dist/modules/function-shooter/index.js"
     }
   },
   "scripts": {
