@@ -16,7 +16,7 @@ import type {
   RewardPolicyUpdate,
   SpectatorSessionSummary,
 } from './booth-contract';
-import { defaultBoothAdapter } from './mock-booth-adapter';
+import { defaultBoothAdapter } from './live-booth-adapter';
 import { RewardsOverview } from './rewards';
 import { EventStatsPanel } from './stats';
 import jetbrainsMonoWhite from '../spectator/assets/jetbrains-mono-white.svg';
@@ -241,7 +241,11 @@ export function AdminView({
         </div>
 
         <div className="booth-inline-actions">
-          {adapter.isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
+          {adapter.isMock ? (
+            <span className="booth-mock-banner">DEV MOCK DATA</span>
+          ) : (
+            <span className="booth-live-banner">LIVE API · LOCAL SETTINGS</span>
+          )}
           <button type="button" className="booth-btn" onClick={() => void handleLogout()}>
             Sign Out
           </button>

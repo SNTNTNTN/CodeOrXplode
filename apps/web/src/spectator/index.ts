@@ -7,9 +7,17 @@ export type { PublicModuleActivityProps } from './PublicModuleActivity';
 export { SpectatorView } from './SpectatorView';
 export type { SpectatorViewProps } from './SpectatorView';
 export {
+  diffSpectatorSessions,
+  fetchLiveSessionById,
   fetchLiveSpectatorSnapshot,
+  mapServerDifficulty,
   mapServerSessionToSummary,
   pollLiveSpectator,
+} from './live-spectator-adapter';
+export type {
+  LiveSpectatorFetchOptions,
+  PollLiveSpectatorOptions,
+  ServerSpectatorSession,
 } from './live-spectator-adapter';
 export { buildQrMatrix } from './qr-matrix';
 export {

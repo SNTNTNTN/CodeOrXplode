@@ -46,10 +46,13 @@ export type {
 } from './booth-contract';
 export { formatCountdownMs, formatDurationMs } from './format-ms';
 export {
-  MOCK_ADMIN_PASSWORD,
-  createMockBoothAdapter,
+  createLiveBoothAdapter,
   defaultBoothAdapter,
-} from './mock-booth-adapter';
+  resolveBoothMode,
+  resolveDefaultBoothAdapter,
+} from './live-booth-adapter';
+export type { BoothMode, LiveBoothAdapterOptions } from './live-booth-adapter';
+export { MOCK_ADMIN_PASSWORD, createMockBoothAdapter } from './mock-booth-adapter';
 export type { MockBoothOptions } from './mock-booth-adapter';
 export {
   RewardsOverview,

@@ -45,7 +45,11 @@ export function AdminLogin({ isMock, mockPasswordHint, onLogin }: AdminLoginProp
           <span className="booth-divider" aria-hidden="true" />
           <span className="booth-event-meta">Booth Operator Console</span>
         </div>
-        {isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
+        {isMock ? (
+          <span className="booth-mock-banner">DEV MOCK DATA</span>
+        ) : (
+          <span className="booth-live-banner">LIVE API</span>
+        )}
       </header>
 
       <div className="booth-content">
