@@ -1,6 +1,7 @@
 import type { GameSnapshot, ModuleAction, ModuleInstance } from '@codeorxplode/shared';
 import { functionShooter } from '../modules/function-shooter/index.js';
 import { ideInspection } from '../modules/ide-inspection/definition.js';
+import { holdButton } from '../modules/hold-button/definition.js';
 import { ideKeypad } from '../modules/ide-keypad/definition.js';
 import { letterLock } from '../modules/letter-lock/definition.js';
 import { productPool } from '../modules/product-pool/definition.js';
@@ -47,6 +48,10 @@ export interface PublicSnapshot extends Readonly<GameSnapshot> {
   }[];
 }
 
+export interface AttemptContext {
+  readonly remainingMs: number;
+}
+
 export interface ModuleAttempt {
   readonly publicState: StateValue;
   readonly hit: boolean;
@@ -66,7 +71,7 @@ export interface ValidatedModuleDefinition extends ModuleDefinitionBase {
 }
 
 export interface ResolvedModuleDefinition extends ModuleDefinitionBase {
-  resolveAttempt(publicState: StateValue, solution: StateValue, payload: unknown): ModuleAttempt | undefined;
+  resolveAttempt(publicState: StateValue, solution: StateValue, payload: unknown, context?: AttemptContext): ModuleAttempt | undefined;
 }
 
 export type ModuleDefinition = ValidatedModuleDefinition | ResolvedModuleDefinition;
@@ -112,12 +117,14 @@ export function createEngine(definitions: readonly ModuleDefinition[], engineVer
     return definition && instance ? { definition, instance } : undefined;
   }
 
-  function resolveAttempt(definition: ModuleDefinition, instance: EngineModuleInstance, payload: unknown): ModuleAttempt | undefined {
+  function resolveAttempt(
+    definition: ModuleDefinition, instance: EngineModuleInstance, payload: unknown, context?: AttemptContext,
+  ): ModuleAttempt | undefined {
     if (definition.validateAttempt && !definition.validateAttempt(payload)) {
       return undefined;
     }
     if (definition.resolveAttempt) {
-      return definition.resolveAttempt(instance.publicState, instance.solution, payload);
+      return definition.resolveAttempt(instance.publicState, instance.solution, payload, context);
     }
     if (definition.validate(instance.publicState, instance.solution, payload)) {
       return { publicState: definition.reduceAction(instance.publicState, payload), hit: true };
@@ -160,13 +167,13 @@ export function createEngine(definitions: readonly ModuleDefinition[], engineVer
     };
   }
 
-  const reduceRound = createRoundReducer((snapshot, action) => {
+  const reduceRound = createRoundReducer((snapshot, action, context) => {
     const target = findTarget(snapshot, action);
     if (!target) {
       return undefined;
     }
     const { definition, instance } = target;
-    const attempt = resolveAttempt(definition, instance, action.payload);
+    const attempt = resolveAttempt(definition, instance, action.payload, context);
     if (!attempt) {
       return undefined;
     }
@@ -209,6 +216,6 @@ const testModule: ModuleDefinition = {
   },
 };
 
-export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, functionShooter, ideInspection, ideKeypad, letterLock, productPool];
+export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, functionShooter, holdButton, ideInspection, ideKeypad, letterLock, productPool];
 
 export const { generate, reduceAction, validate, getPublicState, reduceRound } = createEngine(DEFAULT_MODULE_DEFINITIONS);
