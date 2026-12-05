@@ -8,6 +8,9 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
+    "backup": "node dist/tools/backup.js",
+    "restore": "node dist/tools/restore.js",
+    "qa": "node dist/tools/qa.js",
     "test": "vitest run --passWithNoTests",
     "lint": "tsc -p tsconfig.json --noEmit"
   },
