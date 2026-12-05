@@ -47,7 +47,7 @@ export function JoinQrCode({
 
   const shortUrl = useMemo(() => formatShortDisplayUrl(fullUrl), [fullUrl]);
   const matrix = useMemo(() => buildQrMatrix(fullUrl), [fullUrl]);
-  const quietZone = variant === 'sidebar' ? 2 : 2;
+  const quietZone = 4;
   const viewSize = matrix.length + quietZone * 2;
 
   if (variant === 'sidebar') {
