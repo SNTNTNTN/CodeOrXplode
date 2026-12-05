@@ -39,7 +39,6 @@ export {
   encodeOfflineResult,
   listOfflineResults,
   MAX_OFFLINE_PAYLOAD_CHARS,
-  MAX_QR_PAYLOAD_BYTES,
   OFFLINE_PAYLOAD_TAG,
   OFFLINE_PAYLOAD_VERSION,
   OFFLINE_RESULTS_KEY,
@@ -56,6 +55,21 @@ export type {
   OfflineResultTransport,
   RecordedAction,
 } from './result-payload.js';
-export { buildResultQrMatrix, qrMatrixToPath, RESULT_QR_BORDER } from './result-qr.js';
+export {
+  isOfflineResultSynced,
+  markOfflineResultSynced,
+  OFFLINE_RESULTS_PATH,
+  OfflineResultSyncError,
+  submitOfflineResult,
+  SYNCED_OFFLINE_SESSIONS_KEY,
+  syncPendingOfflineResults,
+} from './offline-result-sync.js';
+export type {
+  OfflineResultSyncStatus,
+  RejectedOfflineResult,
+  SubmitOfflineResultResponse,
+  SubmittedOfflineResult,
+  SyncOfflineResultsSummary,
+} from './offline-result-sync.js';
 export { OfflineResultExportView } from './OfflineResultExportView.js';
 export type { OfflineResultExportViewProps } from './OfflineResultExportView.js';

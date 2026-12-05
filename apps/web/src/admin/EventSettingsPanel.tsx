@@ -87,6 +87,8 @@ export function EventSettingsPanel({
   const activeSettings = settings;
   const activeEvents = events.filter((event) => event.status === 'active');
   const closedEvents = events.filter((event) => event.status === 'closed');
+  const selectedEvent = events.find((event) => event.eventId === activeSettings.eventId);
+  const isClosedEvent = selectedEvent?.status === 'closed';
 
   function handleDifficultyChange(nextDifficulty: DifficultyLevel) {
     setDifficulty(nextDifficulty);
@@ -328,10 +330,19 @@ export function EventSettingsPanel({
           </fieldset>
 
           <div className="booth-actions">
-            <button type="submit" className="booth-btn booth-btn-primary" disabled={saving}>
+            <button
+              type="submit"
+              className="booth-btn booth-btn-primary"
+              disabled={saving || isClosedEvent}
+            >
               {saving ? 'Saving...' : 'Save Settings'}
             </button>
           </div>
+          {isClosedEvent ? (
+            <p className="booth-hint">
+              Viewing archived event. Select the active event above to edit settings or manage live rounds.
+            </p>
+          ) : null}
         </form>
       </section>
 
@@ -344,10 +355,20 @@ export function EventSettingsPanel({
         </div>
 
         <div className="booth-actions">
-          <button type="button" className="booth-btn booth-btn-primary" onClick={() => void onStartRound()}>
+          <button
+            type="button"
+            className="booth-btn booth-btn-primary"
+            disabled={isClosedEvent}
+            onClick={() => void onStartRound()}
+          >
             Start Demo Round
           </button>
-          <button type="button" className="booth-btn" onClick={() => void onToggleAccepting()}>
+          <button
+            type="button"
+            className="booth-btn"
+            disabled={isClosedEvent}
+            onClick={() => void onToggleAccepting()}
+          >
             {settings.acceptingSessions ? 'Pause New Sessions' : 'Resume New Sessions'}
           </button>
           <button type="button" className="booth-btn" onClick={() => void onResetSpectator()}>
@@ -357,6 +378,7 @@ export function EventSettingsPanel({
             <button
               type="button"
               className="booth-btn booth-btn-danger"
+              disabled={isClosedEvent}
               onClick={() => setConfirmCloseEvent(true)}
             >
               Close / Reset Event

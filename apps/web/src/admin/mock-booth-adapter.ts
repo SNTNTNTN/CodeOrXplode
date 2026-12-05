@@ -12,6 +12,7 @@ import {
   type LeaderboardEntry,
   type LeaderboardQuery,
   type ModuleCatalogEntry,
+  type NewRewardInput,
   type OfflineResultImport,
   type RewardClaim,
   type RewardInventorySummary,
@@ -792,6 +793,35 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
 
     async getRewardInventory() {
       return buildRewardInventory(getCurrentEvent());
+    },
+
+    async createReward(input: NewRewardInput) {
+      const name = input.name.trim();
+      if (!name) {
+        throw new Error('Reward name is required');
+      }
+      if (!Number.isInteger(input.initialStock) || input.initialStock < 0) {
+        throw new Error('Initial stock must be a non-negative integer');
+      }
+      const nextItem: StoredRewardItemConfig = {
+        rewardId: `rew-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        name,
+        tier: input.tier.trim() || 'standard',
+        initialStock: input.initialStock,
+        claimedBeforeWindow: 0,
+        claimedInCurrentWindow: 0,
+        thresholdDescription: input.thresholdDescription.trim(),
+        enabled: input.enabled ?? true,
+      };
+      const updated = updateCurrentEvent((record) => ({
+        ...record,
+        rewardItems: [...record.rewardItems, nextItem],
+      }));
+      return projectRewardItem(
+        nextItem,
+        updated.rewardTotalWindows,
+        updated.rewardCurrentWindowIndex,
+      );
     },
 
     async updateRewardConfig(update: RewardPolicyUpdate) {

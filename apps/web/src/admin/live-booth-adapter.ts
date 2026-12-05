@@ -4,8 +4,18 @@ import {
   type AdminLoginResult,
   type BoothAdapter,
   type DifficultyLevel,
+  type DraftEventSettings,
+  type EventStats,
+  type EventSummary,
   type LeaderboardEntry,
+  type LeaderboardQuery,
+  type ModuleCatalogEntry,
+  type NewRewardInput,
   type OfflineResultImport,
+  type RewardClaim,
+  type RewardInventorySummary,
+  type RewardItem,
+  type RewardPolicyUpdate,
   type SpectatorListener,
   type SpectatorSnapshot,
 } from './booth-contract';
@@ -37,6 +47,36 @@ interface ServerErrorBody {
   readonly message?: string;
 }
 
+interface ServerEventSettings {
+  readonly eventId: string;
+  readonly eventName: string;
+  readonly mode: 'solo';
+  readonly durationMs: number;
+  readonly difficulty: string;
+  readonly activeModuleTypes: readonly string[];
+  readonly moduleCount: number;
+  readonly maxStrikes: number;
+  readonly strikePenaltyMs: number;
+  readonly acceptingSessions: boolean;
+}
+
+interface ServerLeaderboardEntry {
+  readonly rank: number;
+  readonly resultId: string;
+  readonly sessionId: string;
+  readonly eventId: string;
+  readonly playerName: string;
+  readonly mode: 'solo';
+  readonly difficulty: string;
+  readonly solvedModules: number;
+  readonly elapsedMs: number;
+  readonly strikes: number;
+  readonly penaltyMs: number;
+  readonly scoreMs: number;
+  readonly source: 'online' | 'offline-qr';
+  readonly completedAtMs: number;
+}
+
 interface ServerOfflineResult {
   readonly importId: string;
   readonly sessionId: string;
@@ -57,11 +97,52 @@ interface ServerOfflineResult {
 
 const DEFAULT_TOKEN_STORAGE_KEY = 'codeorxplode.admin.token';
 
+const LIVE_MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
+  { moduleType: 'function-shooter', label: 'Function Shooter', productionReady: true },
+  { moduleType: 'product-pool', label: 'Product Pool', productionReady: true },
+  { moduleType: 'ide-inspection', label: 'IDE Inspection Quick Fix', productionReady: true },
+];
+
 function toServerDifficulty(difficulty: DifficultyLevel): 'easy' | 'medium' | 'hard' {
   if (difficulty === 'normal') {
     return 'medium';
   }
   return difficulty;
+}
+
+function mapServerSettings(raw: ServerEventSettings): DraftEventSettings {
+  return {
+    eventId: raw.eventId,
+    eventName: raw.eventName,
+    durationMs: raw.durationMs,
+    difficulty: mapServerDifficulty(raw.difficulty),
+    activeModuleTypes: [...raw.activeModuleTypes],
+    moduleCount: raw.moduleCount,
+    maxStrikes: raw.maxStrikes,
+    strikePenaltyMs: raw.strikePenaltyMs,
+    acceptingSessions: raw.acceptingSessions,
+  };
+}
+
+function mapServerLeaderboardEntry(raw: ServerLeaderboardEntry): LeaderboardEntry {
+  return {
+    rank: raw.rank,
+    resultId: raw.resultId,
+    sessionId: raw.sessionId,
+    eventId: raw.eventId,
+    playerName: raw.playerName,
+    mode: raw.mode,
+    difficulty: mapServerDifficulty(raw.difficulty),
+    outcome: 'solved',
+    solvedModules: raw.solvedModules,
+    totalModules: raw.solvedModules,
+    elapsedMs: raw.elapsedMs,
+    strikes: raw.strikes,
+    penaltyMs: raw.penaltyMs,
+    scoreMs: raw.scoreMs,
+    source: raw.source,
+    completedAtMs: raw.completedAtMs,
+  };
 }
 
 function readStoredToken(storageKey: string): StoredAdminToken | null {
@@ -131,6 +212,10 @@ function mapServerOfflineResult(raw: ServerOfflineResult, fallbackEventId: strin
   };
 }
 
+function eventQuerySuffix(eventId: string | null): string {
+  return eventId ? `?eventId=${encodeURIComponent(eventId)}` : '';
+}
+
 export function resolveBoothMode(): BoothMode {
   if (typeof window !== 'undefined') {
     const param = new URLSearchParams(window.location.search).get('booth');
@@ -139,12 +224,12 @@ export function resolveBoothMode(): BoothMode {
     }
   }
 
-  const envMode = import.meta.env.VITE_BOOTH_MODE;
+  const envMode = import.meta.env?.VITE_BOOTH_MODE;
   if (envMode === 'live' || envMode === 'mock') {
     return envMode;
   }
 
-  return import.meta.env.PROD ? 'live' : 'mock';
+  return import.meta.env?.PROD ? 'live' : 'mock';
 }
 
 export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): BoothAdapter {
@@ -152,11 +237,12 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
   const pollIntervalMs = options.pollIntervalMs ?? 1500;
   const storageKey = options.storageKey ?? DEFAULT_TOKEN_STORAGE_KEY;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const fallback = createMockBoothAdapter({ initialAuthenticated: true });
 
   let authToken: StoredAdminToken | null = readStoredToken(storageKey);
   let featuredSessionOverride: string | null | undefined = undefined;
-  let currentEventId = 'live-server';
+  let selectedEventId: string | null = null;
+  let cachedEvents: readonly EventSummary[] = [];
+  let currentEventId = '1';
   let currentEventName = 'Code or Explode';
   let cachedTopRecord: LeaderboardEntry | null = null;
   let latestSnapshot: SpectatorSnapshot | null = null;
@@ -187,26 +273,24 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
     return { Authorization: `Bearer ${current.token}` };
   }
 
-  async function syncEventMeta(): Promise<void> {
-    const settings = await fallback.getSettings();
-    currentEventId = settings.eventId;
-    currentEventName = settings.eventName;
-    const rows = await fallback.getLeaderboard({ difficulty: settings.difficulty, limit: 1 });
-    cachedTopRecord = rows.find((row) => row.outcome === 'solved') ?? null;
+  async function requestResponse(
+    path: string,
+    init: RequestInit = {},
+    requireAuth = false,
+  ): Promise<Response> {
+    const headers: Record<string, string> = {
+      ...(requireAuth ? requireAdminHeaders() : {}),
+      ...(init.headers as Record<string, string> | undefined),
+    };
+    return fetchImpl(`${apiBaseUrl}${path}`, { ...init, headers });
   }
-
-  void syncEventMeta();
 
   async function requestJson<T>(
     path: string,
     init: RequestInit = {},
     requireAuth = false,
   ): Promise<T> {
-    const headers: Record<string, string> = {
-      ...(requireAuth ? requireAdminHeaders() : {}),
-      ...(init.headers as Record<string, string> | undefined),
-    };
-    const response = await fetchImpl(`${apiBaseUrl}${path}`, { ...init, headers });
+    const response = await requestResponse(path, init, requireAuth);
     const payload = await readJsonSafe<T & ServerErrorBody>(response);
 
     if (!response.ok) {
@@ -222,6 +306,64 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
     }
     return payload;
   }
+
+  async function requestText(
+    path: string,
+    init: RequestInit = {},
+    requireAuth = false,
+  ): Promise<string> {
+    const response = await requestResponse(path, init, requireAuth);
+    if (!response.ok) {
+      const payload = await readJsonSafe<ServerErrorBody>(response);
+      if (response.status === 401 && requireAuth) {
+        clearToken();
+        throw new Error(payload?.message ?? 'Admin session expired. Sign in again.');
+      }
+      throw new Error(payload?.message ?? payload?.error ?? `Request failed with HTTP ${response.status}`);
+    }
+    return response.text();
+  }
+
+  async function fetchActiveSettings(): Promise<DraftEventSettings> {
+    const payload = await requestJson<{ settings: ServerEventSettings }>('/api/settings', {
+      method: 'GET',
+    });
+    const settings = mapServerSettings(payload.settings);
+    currentEventId = settings.eventId;
+    currentEventName = settings.eventName;
+    if (selectedEventId === currentEventId) {
+      selectedEventId = null;
+    }
+    return settings;
+  }
+
+  async function fetchLeaderboardRows(query: LeaderboardQuery = {}): Promise<LeaderboardEntry[]> {
+    const params = new URLSearchParams();
+    if (query.eventId) {
+      params.set('eventId', query.eventId);
+    }
+    if (query.difficulty) {
+      params.set('difficulty', toServerDifficulty(query.difficulty));
+    }
+    if (query.limit !== undefined) {
+      params.set('limit', String(query.limit));
+    }
+    const queryString = params.toString();
+    const path = queryString ? `/api/leaderboard?${queryString}` : '/api/leaderboard';
+    const payload = await requestJson<{ entries?: readonly ServerLeaderboardEntry[] }>(path, {
+      method: 'GET',
+    });
+    return (payload.entries ?? []).map(mapServerLeaderboardEntry);
+  }
+
+  async function syncEventMeta(): Promise<DraftEventSettings> {
+    const settings = await fetchActiveSettings();
+    const rows = await fetchLeaderboardRows({ difficulty: settings.difficulty, limit: 1 });
+    cachedTopRecord = rows.find((row) => row.outcome === 'solved') ?? null;
+    return settings;
+  }
+
+  void syncEventMeta().catch(() => undefined);
 
   function dispatchSnapshot(snapshot: SpectatorSnapshot): void {
     latestSnapshot = snapshot;
@@ -251,6 +393,7 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
     }
     stopPolling = pollLiveSpectator(
       (snapshot) => {
+        void syncEventMeta().catch(() => undefined);
         dispatchSnapshot(snapshot);
       },
       {
@@ -270,6 +413,13 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       stopPolling();
       stopPolling = null;
     }
+  }
+
+  function targetAdminEventId(): string | null {
+    if (selectedEventId && selectedEventId !== currentEventId) {
+      return selectedEventId;
+    }
+    return null;
   }
 
   return {
@@ -333,46 +483,128 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       clearToken();
     },
 
-    async listEvents() {
-      return fallback.listEvents();
+    async listEvents(): Promise<readonly EventSummary[]> {
+      const payload = await requestJson<{ events: readonly EventSummary[] }>(
+        '/api/admin/events',
+        { method: 'GET' },
+        true,
+      );
+      cachedEvents = payload.events;
+      if (selectedEventId && !cachedEvents.some((item) => item.eventId === selectedEventId)) {
+        selectedEventId = null;
+      }
+      return cachedEvents;
     },
 
-    async createEvent(eventName: string) {
-      const next = await fallback.createEvent(eventName);
-      await syncEventMeta();
-      return next;
-    },
-
-    async selectEvent(eventId: string) {
-      const next = await fallback.selectEvent(eventId);
-      await syncEventMeta();
-      return next;
-    },
-
-    async closeEvent(eventId: string) {
-      await fallback.closeEvent(eventId);
-      await syncEventMeta();
-    },
-
-    async getModuleCatalog() {
-      return fallback.getModuleCatalog();
-    },
-
-    async getSettings() {
-      const settings = await fallback.getSettings();
+    async createEvent(eventName: string): Promise<DraftEventSettings> {
+      const payload = await requestJson<{ settings: ServerEventSettings }>(
+        '/api/admin/events/reset',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventName: eventName.trim() }),
+        },
+        true,
+      );
+      selectedEventId = null;
+      featuredSessionOverride = null;
+      const settings = mapServerSettings(payload.settings);
       currentEventId = settings.eventId;
       currentEventName = settings.eventName;
+      cachedTopRecord = null;
+      void refreshSpectatorNow().catch(() => undefined);
       return settings;
     },
 
-    async updateSettings(patch) {
-      const next = await fallback.updateSettings(patch);
-      await syncEventMeta();
-      return next;
+    async selectEvent(eventId: string): Promise<DraftEventSettings> {
+      const events = cachedEvents.length > 0 ? cachedEvents : await this.listEvents();
+      const target = events.find((item) => item.eventId === eventId);
+      if (!target) {
+        throw new Error(`Event not found: ${eventId}`);
+      }
+      const activeSettings = await fetchActiveSettings();
+      if (target.eventId === activeSettings.eventId) {
+        selectedEventId = null;
+        return activeSettings;
+      }
+      selectedEventId = target.eventId;
+      return {
+        ...activeSettings,
+        eventId: target.eventId,
+        eventName: target.eventName,
+        acceptingSessions: false,
+      };
+    },
+
+    async closeEvent(_eventId: string): Promise<void> {
+      const payload = await requestJson<{ settings: ServerEventSettings }>(
+        '/api/admin/events/reset',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        },
+        true,
+      );
+      selectedEventId = null;
+      featuredSessionOverride = null;
+      const settings = mapServerSettings(payload.settings);
+      currentEventId = settings.eventId;
+      currentEventName = settings.eventName;
+      cachedTopRecord = null;
+      void refreshSpectatorNow().catch(() => undefined);
+    },
+
+    async getModuleCatalog(): Promise<readonly ModuleCatalogEntry[]> {
+      return LIVE_MODULE_CATALOG;
+    },
+
+    async getSettings(): Promise<DraftEventSettings> {
+      const activeSettings = await fetchActiveSettings();
+      const inspectedId = targetAdminEventId();
+      if (inspectedId) {
+        const inspected = cachedEvents.find((item) => item.eventId === inspectedId);
+        if (inspected) {
+          return {
+            ...activeSettings,
+            eventId: inspected.eventId,
+            eventName: inspected.eventName,
+            acceptingSessions: false,
+          };
+        }
+      }
+      return activeSettings;
+    },
+
+    async updateSettings(patch): Promise<DraftEventSettings> {
+      const body: Record<string, unknown> = {};
+      if (patch.eventName !== undefined) body.eventName = patch.eventName;
+      if (patch.durationMs !== undefined) body.durationMs = patch.durationMs;
+      if (patch.difficulty !== undefined) body.difficulty = toServerDifficulty(patch.difficulty);
+      if (patch.activeModuleTypes !== undefined) body.activeModuleTypes = patch.activeModuleTypes;
+      if (patch.moduleCount !== undefined) body.moduleCount = patch.moduleCount;
+      if (patch.maxStrikes !== undefined) body.maxStrikes = patch.maxStrikes;
+      if (patch.strikePenaltyMs !== undefined) body.strikePenaltyMs = patch.strikePenaltyMs;
+      if (patch.acceptingSessions !== undefined) body.acceptingSessions = patch.acceptingSessions;
+
+      const payload = await requestJson<{ settings: ServerEventSettings }>(
+        '/api/admin/settings',
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+        true,
+      );
+      const settings = mapServerSettings(payload.settings);
+      currentEventId = settings.eventId;
+      currentEventName = settings.eventName;
+      void syncEventMeta().catch(() => undefined);
+      return settings;
     },
 
     async startRound(playerName = 'Booth Demo') {
-      const settings = await fallback.getSettings();
+      const settings = await fetchActiveSettings();
       const created = await requestJson<{
         sessionId: string;
         playerToken: string;
@@ -417,11 +649,25 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       await refreshSpectatorNow().catch(() => undefined);
     },
 
-    async resetEvent(newEventName?: string) {
-      const next = await fallback.resetEvent(newEventName);
+    async resetEvent(newEventName?: string): Promise<DraftEventSettings> {
+      const body = newEventName?.trim() ? { eventName: newEventName.trim() } : {};
+      const payload = await requestJson<{ settings: ServerEventSettings }>(
+        '/api/admin/events/reset',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+        true,
+      );
+      selectedEventId = null;
       featuredSessionOverride = null;
-      await syncEventMeta();
-      return next;
+      const settings = mapServerSettings(payload.settings);
+      currentEventId = settings.eventId;
+      currentEventName = settings.eventName;
+      cachedTopRecord = null;
+      void refreshSpectatorNow().catch(() => undefined);
+      return settings;
     },
 
     async selectFeaturedSession(sessionId: string | null) {
@@ -429,25 +675,67 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       await refreshSpectatorNow().catch(() => undefined);
     },
 
-    async getRewardInventory() {
-      return fallback.getRewardInventory();
+    async getRewardInventory(): Promise<RewardInventorySummary> {
+      return requestJson<RewardInventorySummary>(
+        `/api/admin/rewards${eventQuerySuffix(targetAdminEventId())}`,
+        { method: 'GET' },
+        true,
+      );
     },
 
-    async updateRewardConfig(update) {
-      return fallback.updateRewardConfig(update);
+    async createReward(input: NewRewardInput): Promise<RewardItem> {
+      const payload = await requestJson<{ reward: RewardItem }>(
+        '/api/admin/rewards',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: input.name.trim(),
+            tier: input.tier.trim() || 'standard',
+            initialStock: input.initialStock,
+            thresholdDescription: input.thresholdDescription.trim(),
+            maxScoreMs: input.maxScoreMs ?? null,
+            enabled: input.enabled ?? true,
+          }),
+        },
+        true,
+      );
+      return payload.reward;
     },
 
-    async getRewardClaims() {
-      return fallback.getRewardClaims();
+    async updateRewardConfig(update: RewardPolicyUpdate): Promise<RewardInventorySummary> {
+      return requestJson<RewardInventorySummary>(
+        '/api/admin/rewards/config',
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(update),
+        },
+        true,
+      );
     },
 
-    async confirmRewardClaim(claimId: string) {
-      return fallback.confirmRewardClaim(claimId);
+    async getRewardClaims(): Promise<readonly RewardClaim[]> {
+      const payload = await requestJson<{ claims: readonly RewardClaim[] }>(
+        `/api/admin/claims${eventQuerySuffix(targetAdminEventId())}`,
+        { method: 'GET' },
+        true,
+      );
+      return payload.claims;
     },
 
-    async getLeaderboard(query) {
-      const rows = await fallback.getLeaderboard(query);
-      if (!query?.difficulty || query.difficulty === 'normal') {
+    async confirmRewardClaim(claimId: string): Promise<RewardClaim> {
+      const payload = await requestJson<{ claim: RewardClaim }>(
+        `/api/admin/claims/${encodeURIComponent(claimId)}/confirm`,
+        { method: 'POST' },
+        true,
+      );
+      return payload.claim;
+    },
+
+    async getLeaderboard(query?: LeaderboardQuery): Promise<readonly LeaderboardEntry[]> {
+      const rows = await fetchLeaderboardRows(query);
+      if (!query?.eventId && (!query?.difficulty || query.difficulty === 'normal')) {
         cachedTopRecord = rows.find((row) => row.outcome === 'solved') ?? cachedTopRecord;
       }
       return rows;
@@ -497,12 +785,21 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       return mapServerOfflineResult(payload.result, currentEventId);
     },
 
-    async getEventStats() {
-      return fallback.getEventStats();
+    async getEventStats(): Promise<EventStats> {
+      const payload = await requestJson<{ stats: EventStats }>(
+        `/api/admin/stats${eventQuerySuffix(targetAdminEventId())}`,
+        { method: 'GET' },
+        true,
+      );
+      return payload.stats;
     },
 
-    async exportStatsCsv() {
-      return fallback.exportStatsCsv();
+    async exportStatsCsv(): Promise<string> {
+      return requestText(
+        `/api/admin/stats/export.csv${eventQuerySuffix(targetAdminEventId())}`,
+        { method: 'GET' },
+        true,
+      );
     },
 
     async getSpectatorSnapshot(sessionId?: string) {

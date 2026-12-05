@@ -1,6 +1,6 @@
 import { getPublicState, type Difficulty, type RoundSettings, type StateValue } from '@codeorxplode/game-engine';
 import type { ModuleAttempt } from '../../modules/registry.js';
-import type { OfflineResultExport, OfflineRound } from '../../offline/index.js';
+import type { OfflineResultExport, OfflineResultSyncStatus, OfflineRound } from '../../offline/index.js';
 import { isDeviceFace } from '../../scene/device-faces.js';
 import type { ScenePlacement } from '../../scene/index.js';
 import type { GameSoundCue } from './game-sound.js';
@@ -61,6 +61,9 @@ export interface RoundController {
   readonly pendingModuleIds: readonly string[];
   readonly attempts: Readonly<Record<string, ModuleAttempt>>;
   readonly offlineResult: OfflineResultExport | null;
+  readonly offlineSyncStatus?: OfflineResultSyncStatus;
+  readonly offlineSyncError?: string | null;
+  readonly retryOfflineSync?: () => void;
   readonly resultError: string | null;
   readonly sendAction: (moduleId: string, payload: unknown) => void;
 }

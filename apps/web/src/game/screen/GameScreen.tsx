@@ -33,7 +33,19 @@ export function GameScreen({
   renderMode,
   initialPanel = 'device',
 }: GameScreenProps) {
-  const { model, mode, connection, pendingModuleIds, attempts, offlineResult, resultError, sendAction } = controller;
+  const {
+    model,
+    mode,
+    connection,
+    pendingModuleIds,
+    attempts,
+    offlineResult,
+    offlineSyncStatus,
+    offlineSyncError,
+    retryOfflineSync,
+    resultError,
+    sendAction,
+  } = controller;
   const { view, muted, toggleMuted } = useGameRound(model, { clock, soundPlayer });
   const { placements, publicStates } = model;
   const [manual] = useState(() => loadManualBook(model.difficulty, placements.map((placement) => placement.moduleId)));
@@ -63,7 +75,16 @@ export function GameScreen({
       <ConnectionStatus mode={mode} connection={connection} pendingCount={pendingModuleIds.length} preparation={preparation} />
       <GameHud view={view} muted={muted} onToggleMuted={toggleMuted} />
       {finished ? (
-        <RoundResult view={view} mode={mode} offlineResult={offlineResult} resultError={resultError} onPlayAgain={onPlayAgain} />
+        <RoundResult
+          view={view}
+          mode={mode}
+          offlineResult={offlineResult}
+          offlineSyncStatus={offlineSyncStatus}
+          offlineSyncError={offlineSyncError}
+          onRetryOfflineSync={retryOfflineSync}
+          resultError={resultError}
+          onPlayAgain={onPlayAgain}
+        />
       ) : null}
       <SoloPanelSwitch panel={panel} onChange={setPanel} />
       <div id="solo-panel-manual" hidden={panel !== 'manual'}>

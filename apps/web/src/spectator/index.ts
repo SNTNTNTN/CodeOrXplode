@@ -1,5 +1,5 @@
 export { AnimatedBombVisual } from './AnimatedBombVisual';
-export type { AnimatedBombVisualProps } from './AnimatedBombVisual';
+export type { AnimatedBombVisualProps, BombVisualMode } from './AnimatedBombVisual';
 export { JoinQrCode } from './JoinQrCode';
 export type { JoinQrCodeProps } from './JoinQrCode';
 export { PublicModuleActivity } from './PublicModuleActivity';
@@ -25,5 +25,6 @@ export {
   computeRemainingMs,
   computeServerOffsetMs,
   formatSpectatorTimer,
+  formatSpectatorTimerWithCentiseconds,
   isSnapshotStale,
 } from './spectator-clock';
