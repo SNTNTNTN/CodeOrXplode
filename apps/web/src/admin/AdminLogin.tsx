@@ -39,48 +39,51 @@ export function AdminLogin({ isMock, mockPasswordHint, onLogin }: AdminLoginProp
   return (
     <div className="booth-shell">
       <div className="jb-spectrum-bar" />
+      <header className="booth-topbar">
+        <div className="booth-topbar-brand">
+          <img src={jetbrainsMonoWhite} alt="JetBrains" className="booth-logo" />
+          <span className="booth-divider" aria-hidden="true" />
+          <span className="booth-event-meta">Booth Operator Console</span>
+        </div>
+        {isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
+      </header>
+
       <div className="booth-content">
         <div className="booth-login-card">
-          <div className="booth-login-brand">
-            <img src={jetbrainsMonoWhite} alt="JetBrains" className="jb-brand-logo-compact" />
-          </div>
-          <div className="booth-section-header">
-            <h1>Booth Admin Sign In</h1>
-            {isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
-          </div>
-        <p className="booth-muted">
-          Sign in with the booth operator password to manage events, rounds, and rewards.
-        </p>
-
-        {isMock && mockPasswordHint ? (
-          <p className="booth-hint">
-            Dev mock password: <code>{mockPasswordHint}</code>
+          <h1>Booth Admin Sign In</h1>
+          <p className="booth-muted">
+            Sign in with the booth operator password to manage events, rounds, and rewards.
           </p>
-        ) : null}
 
-        {errorMessage ? (
-          <div className="booth-error" role="alert">
-            {errorMessage}
-          </div>
-        ) : null}
+          {isMock && mockPasswordHint ? (
+            <p className="booth-hint">
+              Dev mock password: <code>{mockPasswordHint}</code>
+            </p>
+          ) : null}
 
-        <form className="booth-form" onSubmit={handleSubmit}>
-          <label className="booth-field">
-            <span>Admin Password</span>
-            <input
-              type="password"
-              className="booth-input"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              disabled={submitting}
-            />
-          </label>
+          {errorMessage ? (
+            <div className="booth-error" role="alert">
+              {errorMessage}
+            </div>
+          ) : null}
 
-          <button type="submit" className="booth-btn booth-btn-primary" disabled={submitting}>
-            {submitting ? 'Signing in...' : 'Sign In'}
-          </button>
-        </form>
+          <form className="booth-form" onSubmit={handleSubmit}>
+            <label className="booth-field">
+              <span>Admin Password</span>
+              <input
+                type="password"
+                className="booth-input"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+                disabled={submitting}
+              />
+            </label>
+
+            <button type="submit" className="booth-btn booth-btn-primary" disabled={submitting}>
+              {submitting ? 'Signing in...' : 'Sign In'}
+            </button>
+          </form>
         </div>
       </div>
     </div>

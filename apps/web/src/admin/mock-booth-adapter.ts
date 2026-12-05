@@ -84,8 +84,9 @@ const MAX_FAILED_LOGINS = 5;
 const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 const DEFAULT_CATALOG: readonly ModuleCatalogEntry[] = [
-  { moduleType: 'function-shooter', label: 'Function Shooter (WIP)', productionReady: true },
-  { moduleType: 'product-pool', label: 'Product Pool (WIP)', productionReady: true },
+  { moduleType: 'function-shooter', label: 'Function Shooter', productionReady: true },
+  { moduleType: 'product-pool', label: 'Product Pool', productionReady: true },
+  { moduleType: 'ide-inspection', label: 'IDE Inspection Quick Fix', productionReady: true },
   { moduleType: 'test-module', label: 'Test Module (Dev Only)', productionReady: false },
 ];
 
@@ -234,7 +235,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         eventName: 'JetBrains BoothBait Demo',
         durationMs: 180_000,
         difficulty: 'normal',
-        activeModuleTypes: ['function-shooter', 'product-pool'],
+        activeModuleTypes: ['function-shooter', 'product-pool', 'ide-inspection'],
         moduleCount: DEFAULT_MODULE_COUNT_BY_DIFFICULTY.normal,
         maxStrikes: 3,
         strikePenaltyMs: DEFAULT_STRIKE_PENALTY_MS,
