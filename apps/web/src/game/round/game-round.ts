@@ -1,18 +1,10 @@
-import {
-  ENGINE_VERSION,
-  generate,
-  generateLayout,
-  getPublicState,
-  reduceRound,
-  type createEngine,
-  type Difficulty,
-  type EngineModuleInstance,
-  type RoundSettings,
-  type RoundState,
-  type StateValue,
-} from '@codeorxplode/game-engine';
+import { getPublicState, type Difficulty, type RoundSettings, type StateValue } from '@codeorxplode/game-engine';
+import type { ModuleAttempt } from '../../modules/registry.js';
+import type { OfflineResultExport, OfflineRound } from '../../offline/index.js';
+import { isDeviceFace } from '../../scene/device-faces.js';
 import type { ScenePlacement } from '../../scene/index.js';
 import type { GameSoundCue } from './game-sound.js';
+import type { SessionView } from './session-api.js';
 
 export const TEST_ROUND_DIFFICULTY: Difficulty = 'easy';
 
@@ -24,33 +16,30 @@ export const TEST_ROUND_SETTINGS: RoundSettings = {
   difficulty: TEST_ROUND_DIFFICULTY,
 };
 
-const LAYOUT_DIFFICULTIES = [
-  { difficulty: 'hard', moduleCount: 5 },
-  { difficulty: 'medium', moduleCount: 4 },
-  { difficulty: 'easy', moduleCount: 3 },
-] as const;
+export type GameRoundStatus = 'waiting' | 'playing' | 'solved' | 'failed';
 
-const FALLBACK_FACE = 'front';
+export type GameRoundReason = 'completed' | 'expired' | 'max-strikes' | null;
 
-export type GameEngine = Pick<ReturnType<typeof createEngine>, 'generate' | 'reduceRound' | 'getPublicState'>;
+export type RoundMode = 'online' | 'offline' | 'practice';
 
-export const DEFAULT_GAME_ENGINE: GameEngine = { generate, reduceRound, getPublicState };
+export type ConnectionState = 'online' | 'offline' | 'syncing';
 
-export interface GameRound {
-  readonly engine: GameEngine;
-  readonly placements: readonly ScenePlacement[];
-  readonly state: RoundState;
-  readonly nextActionNumber: number;
-}
-
-export interface CreateGameRoundInput {
+export interface RoundModel {
   readonly sessionId: string;
-  readonly seed: string;
-  readonly moduleIds: readonly string[];
-  readonly engine?: GameEngine;
+  readonly difficulty: Difficulty;
+  readonly placements: readonly ScenePlacement[];
+  readonly publicStates: Readonly<Record<string, StateValue>>;
+  readonly status: GameRoundStatus;
+  readonly revision: number;
+  readonly strikes: number;
+  readonly maxStrikes: number;
+  readonly solvedModuleIds: readonly string[];
+  readonly durationMs: number;
+  readonly deadline: number | null;
+  readonly finishedRemainingMs: number | null;
+  readonly reason: GameRoundReason;
+  readonly scoreMs: number | null;
 }
-
-export type GameRoundStatus = RoundState['status'];
 
 export interface GameRoundView {
   readonly status: GameRoundStatus;
@@ -60,100 +49,113 @@ export interface GameRoundView {
   readonly solvedCount: number;
   readonly totalCount: number;
   readonly solvedModuleIds: readonly string[];
-  readonly reason: 'completed' | 'expired' | 'max-strikes' | null;
+  readonly reason: GameRoundReason;
   readonly scoreMs: number | null;
+  readonly awaitingConfirmation: boolean;
 }
 
-export interface SubmittedAction {
-  readonly moduleId: string;
-  readonly payload: unknown;
-  readonly now: number;
+export interface RoundController {
+  readonly mode: RoundMode;
+  readonly model: RoundModel;
+  readonly connection: ConnectionState;
+  readonly pendingModuleIds: readonly string[];
+  readonly attempts: Readonly<Record<string, ModuleAttempt>>;
+  readonly offlineResult: OfflineResultExport | null;
+  readonly resultError: string | null;
+  readonly sendAction: (moduleId: string, payload: unknown) => void;
 }
 
-function generatePlayableModules(engine: GameEngine, seed: string, moduleIds: readonly string[]): EngineModuleInstance[] {
-  return [...new Set(moduleIds)].sort().flatMap((moduleId) => {
-    try {
-      return [engine.generate(moduleId, seed)];
-    } catch {
-      return [];
-    }
-  });
+function toScenePlacement(placement: { instanceId: string; moduleId: string; face: string; slot: number }): ScenePlacement[] {
+  return isDeviceFace(placement.face)
+    ? [{ instanceId: placement.instanceId, moduleId: placement.moduleId, face: placement.face, slot: placement.slot }]
+    : [];
 }
 
-export function placeModules(seed: string, moduleIds: readonly string[]): readonly ScenePlacement[] {
-  const layoutSize = LAYOUT_DIFFICULTIES.find(({ moduleCount }) => moduleIds.length >= moduleCount);
-  if (layoutSize) {
-    return generateLayout(seed, { difficulty: layoutSize.difficulty, allowedModuleIds: moduleIds.slice(0, layoutSize.moduleCount) });
-  }
-  return moduleIds.map((moduleId, slot) => ({ instanceId: `${FALLBACK_FACE}:${slot}`, moduleId, face: FALLBACK_FACE, slot }));
+function toReason(reason: string | null): GameRoundReason {
+  return reason === 'completed' || reason === 'expired' || reason === 'max-strikes' ? reason : null;
 }
 
-export function createGameRound({ sessionId, seed, moduleIds, engine = DEFAULT_GAME_ENGINE }: CreateGameRoundInput): GameRound {
-  const modules = generatePlayableModules(engine, seed, moduleIds);
-  if (modules.length === 0) {
-    throw new Error('No playable modules are registered');
-  }
-  const placements = placeModules(seed, modules.map((module) => module.moduleId));
-  const placedModules = modules.filter((module) => placements.some((placement) => placement.moduleId === module.moduleId));
-  return {
-    engine,
-    placements,
-    state: { status: 'waiting', snapshot: { sessionId, revision: 0, engineVersion: ENGINE_VERSION, modules: placedModules }, strikes: 0, actionIds: [], solvedModuleIds: [] },
-    nextActionNumber: 1,
-  };
-}
-
-export function startGameRound(round: GameRound, now: number, settings: RoundSettings = TEST_ROUND_SETTINGS): GameRound {
-  return { ...round, state: round.engine.reduceRound(round.state, { type: 'start', now, settings }) };
-}
-
-export function tickGameRound(round: GameRound, now: number): GameRound {
-  const state = round.engine.reduceRound(round.state, { type: 'tick', now });
-  return state === round.state ? round : { ...round, state };
-}
-
-export function submitModuleAction(round: GameRound, { moduleId, payload, now }: SubmittedAction): GameRound {
-  if (round.state.status !== 'playing') {
-    return round;
-  }
-  const { snapshot } = round.state;
-  const action = {
-    sessionId: snapshot.sessionId,
-    moduleId,
-    actionId: `${snapshot.sessionId}:${round.nextActionNumber}`,
-    revision: snapshot.revision,
-    payload,
-  };
-  const state = round.engine.reduceRound(round.state, { type: 'action', now, action });
-  return state === round.state ? round : { ...round, state, nextActionNumber: round.nextActionNumber + 1 };
-}
-
-export function getPublicModuleStates(round: GameRound): Readonly<Record<string, StateValue>> {
-  return Object.fromEntries(round.engine.getPublicState(round.state.snapshot).modules.map(({ moduleId, publicState }) => [moduleId, publicState]));
-}
-
-export function getGameRoundView(round: GameRound, now: number): GameRoundView {
-  const { state } = round;
-  const totalCount = state.snapshot.modules.length;
+export function fromOfflineRound(record: OfflineRound): RoundModel {
+  const { round } = record;
+  const publicStates = Object.fromEntries(getPublicState(round.snapshot).modules.map(({ moduleId, publicState }) => [moduleId, publicState]));
   const base = {
-    status: state.status,
-    strikes: state.strikes,
-    solvedCount: state.solvedModuleIds.length,
-    solvedModuleIds: state.solvedModuleIds,
+    sessionId: record.sessionId,
+    difficulty: record.difficulty,
+    placements: record.placements.flatMap(toScenePlacement),
+    publicStates,
+    revision: round.snapshot.revision,
+    strikes: round.strikes,
+    solvedModuleIds: round.solvedModuleIds,
+  };
+  if (round.status === 'waiting') {
+    return {
+      ...base, status: 'waiting', maxStrikes: TEST_ROUND_SETTINGS.maxStrikes, durationMs: TEST_ROUND_SETTINGS.durationMs,
+      deadline: null, finishedRemainingMs: null, reason: null, scoreMs: null,
+    };
+  }
+  const finished = round.status !== 'playing';
+  return {
+    ...base,
+    status: round.status,
+    maxStrikes: round.settings.maxStrikes,
+    durationMs: round.settings.durationMs,
+    deadline: round.deadline,
+    finishedRemainingMs: finished ? Math.max(0, round.deadline - round.endedAt) : null,
+    reason: finished ? round.reason : null,
+    scoreMs: finished ? round.scoreMs : null,
+  };
+}
+
+export function fromSessionView(session: SessionView, receivedAt: number): RoundModel {
+  const clockOffset = session.serverTimeMs - receivedAt;
+  const finished = session.status !== 'waiting' && session.status !== 'playing';
+  const deadline = session.deadlineAtMs === null ? null : session.deadlineAtMs - clockOffset;
+  const finishedRemainingMs = finished && session.deadlineAtMs !== null && session.endedAtMs !== null
+    ? Math.max(0, session.deadlineAtMs - session.endedAtMs)
+    : finished ? 0 : null;
+  return {
+    sessionId: session.sessionId,
+    difficulty: session.difficulty,
+    placements: session.modules.flatMap(toScenePlacement),
+    publicStates: Object.fromEntries(session.modules.map(({ moduleId, publicState }) => [moduleId, publicState])),
+    status: session.status === 'abandoned' ? 'failed' : session.status,
+    revision: session.revision,
+    strikes: session.strikes,
+    maxStrikes: session.maxStrikes,
+    solvedModuleIds: session.solvedModuleIds,
+    durationMs: session.startedAtMs !== null && session.deadlineAtMs !== null ? session.deadlineAtMs - session.startedAtMs : TEST_ROUND_SETTINGS.durationMs,
+    deadline,
+    finishedRemainingMs,
+    reason: toReason(session.reason),
+    scoreMs: session.scoreMs,
+  };
+}
+
+export function getGameRoundView(model: RoundModel, now: number): GameRoundView {
+  const totalCount = new Set(model.placements.map((placement) => placement.moduleId)).size;
+  const base = {
+    strikes: model.strikes,
+    maxStrikes: model.maxStrikes,
+    solvedCount: model.solvedModuleIds.length,
+    solvedModuleIds: model.solvedModuleIds,
     totalCount,
   };
-  if (state.status === 'waiting') {
-    return { ...base, remainingMs: TEST_ROUND_SETTINGS.durationMs, maxStrikes: TEST_ROUND_SETTINGS.maxStrikes, reason: null, scoreMs: null };
+  if (model.status === 'playing' && model.deadline !== null && now >= model.deadline) {
+    return { ...base, status: 'failed', remainingMs: 0, reason: 'expired', scoreMs: null, awaitingConfirmation: true };
   }
-  if (state.status === 'playing') {
-    return { ...base, remainingMs: Math.max(0, state.deadline - now), maxStrikes: state.settings.maxStrikes, reason: null, scoreMs: null };
+  if (model.status === 'playing') {
+    return { ...base, status: 'playing', remainingMs: Math.max(0, (model.deadline ?? now) - now), reason: null, scoreMs: null, awaitingConfirmation: false };
+  }
+  if (model.status === 'waiting') {
+    return { ...base, status: 'waiting', remainingMs: model.durationMs, reason: null, scoreMs: null, awaitingConfirmation: false };
   }
   return {
     ...base,
-    remainingMs: Math.max(0, state.deadline - state.endedAt),
-    maxStrikes: state.settings.maxStrikes,
-    reason: state.reason,
-    scoreMs: state.scoreMs,
+    status: model.status,
+    remainingMs: model.finishedRemainingMs ?? 0,
+    reason: model.reason,
+    scoreMs: model.scoreMs,
+    awaitingConfirmation: false,
   };
 }
 
@@ -164,18 +166,26 @@ export function formatRemainingTime(remainingMs: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function detectRoundCue(previous: GameRound, next: GameRound): GameSoundCue | null {
-  if (previous.state === next.state) {
+export function detectRoundCue(previous: RoundModel, next: RoundModel): GameSoundCue | null {
+  if (previous === next || previous.sessionId !== next.sessionId) {
     return null;
   }
-  if (next.state.status === 'solved' || next.state.status === 'failed') {
-    return previous.state.status === 'playing' ? (next.state.status === 'solved' ? 'win' : 'loss') : null;
+  const finished = next.status === 'solved' || next.status === 'failed';
+  if (finished) {
+    return previous.status === 'playing' ? (next.status === 'solved' ? 'win' : 'loss') : null;
   }
-  if (next.state.strikes > previous.state.strikes) {
+  if (next.strikes > previous.strikes) {
     return 'strike';
   }
-  if (next.state.solvedModuleIds.length > previous.state.solvedModuleIds.length) {
+  if (next.solvedModuleIds.length > previous.solvedModuleIds.length) {
     return 'solved';
   }
-  return next.state.snapshot.revision > previous.state.snapshot.revision ? 'hit' : null;
+  return next.revision > previous.revision ? 'hit' : null;
+}
+
+export function toModuleOutcome(previous: RoundModel, next: RoundModel, accepted: boolean): ModuleAttempt['outcome'] {
+  if (!accepted) {
+    return 'rejected';
+  }
+  return next.strikes > previous.strikes ? 'miss' : 'hit';
 }

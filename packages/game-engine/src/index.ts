@@ -1,4 +1,7 @@
 import type { GameSnapshot, ModuleAction, ModuleInstance } from '@codeorxplode/shared';
+import { functionShooter } from '../modules/function-shooter/index.js';
+import { ideInspection } from '../modules/ide-inspection/definition.js';
+import { productPool } from '../modules/product-pool/definition.js';
 import { createPrng } from './prng.js';
 import { createRoundReducer } from './round.js';
 
@@ -42,14 +45,29 @@ export interface PublicSnapshot extends Readonly<GameSnapshot> {
   }[];
 }
 
-export interface ModuleDefinition {
+export interface ModuleAttempt {
+  readonly publicState: StateValue;
+  readonly hit: boolean;
+}
+
+interface ModuleDefinitionBase {
   readonly moduleId: string;
   generate(random: () => number): ModuleState;
-  validate(publicState: StateValue, solution: StateValue, payload: unknown): boolean;
-  reduceAction(publicState: StateValue, payload: unknown): StateValue;
   validateAttempt?(payload: unknown): boolean;
   isSolved?(publicState: StateValue): boolean;
 }
+
+export interface ValidatedModuleDefinition extends ModuleDefinitionBase {
+  validate(publicState: StateValue, solution: StateValue, payload: unknown): boolean;
+  reduceAction(publicState: StateValue, payload: unknown): StateValue;
+  readonly resolveAttempt?: never;
+}
+
+export interface ResolvedModuleDefinition extends ModuleDefinitionBase {
+  resolveAttempt(publicState: StateValue, solution: StateValue, payload: unknown): ModuleAttempt | undefined;
+}
+
+export type ModuleDefinition = ValidatedModuleDefinition | ResolvedModuleDefinition;
 
 export function deriveModuleSeed(seed: string, moduleId: string, engineVersion = ENGINE_VERSION): string {
   return JSON.stringify([engineVersion, seed, moduleId]);
@@ -92,23 +110,32 @@ export function createEngine(definitions: readonly ModuleDefinition[], engineVer
     return definition && instance ? { definition, instance } : undefined;
   }
 
-  function findValidTarget(snapshot: EngineSnapshot, action: EngineAction) {
+  function resolveAttempt(definition: ModuleDefinition, instance: EngineModuleInstance, payload: unknown): ModuleAttempt | undefined {
+    if (definition.validateAttempt && !definition.validateAttempt(payload)) {
+      return undefined;
+    }
+    if (definition.resolveAttempt) {
+      return definition.resolveAttempt(instance.publicState, instance.solution, payload);
+    }
+    if (definition.validate(instance.publicState, instance.solution, payload)) {
+      return { publicState: definition.reduceAction(instance.publicState, payload), hit: true };
+    }
+    return definition.validateAttempt ? { publicState: instance.publicState, hit: false } : undefined;
+  }
+
+  function findHit(snapshot: EngineSnapshot, action: EngineAction) {
     const target = findTarget(snapshot, action);
-    return target?.definition.validate(target.instance.publicState, target.instance.solution, action.payload)
-      ? target : undefined;
+    const attempt = target && resolveAttempt(target.definition, target.instance, action.payload);
+    return target && attempt?.hit ? { instance: target.instance, attempt } : undefined;
   }
 
   function validate(snapshot: EngineSnapshot, action: EngineAction): boolean {
-    return findValidTarget(snapshot, action) !== undefined;
+    return findHit(snapshot, action) !== undefined;
   }
 
   function reduceAction(snapshot: EngineSnapshot, action: EngineAction): EngineSnapshot {
-    const target = findValidTarget(snapshot, action);
-    if (!target) {
-      return snapshot;
-    }
-
-    return updateModule(snapshot, target.instance, target.definition.reduceAction(target.instance.publicState, action.payload));
+    const target = findHit(snapshot, action);
+    return target ? updateModule(snapshot, target.instance, target.attempt.publicState) : snapshot;
   }
 
   function updateModule(snapshot: EngineSnapshot, instance: EngineModuleInstance, publicState: StateValue): EngineSnapshot {
@@ -137,19 +164,14 @@ export function createEngine(definitions: readonly ModuleDefinition[], engineVer
       return undefined;
     }
     const { definition, instance } = target;
-    if (definition.validateAttempt && !definition.validateAttempt(action.payload)) {
+    const attempt = resolveAttempt(definition, instance, action.payload);
+    if (!attempt) {
       return undefined;
     }
-    if (!definition.validate(instance.publicState, instance.solution, action.payload)) {
-      return definition.validateAttempt
-        ? { snapshot: { ...snapshot, revision: snapshot.revision + 1 }, hit: false, solved: false }
-        : undefined;
-    }
-    const publicState = definition.reduceAction(instance.publicState, action.payload);
     return {
-      snapshot: updateModule(snapshot, instance, publicState),
-      hit: true,
-      solved: definition.isSolved?.(publicState) ?? false,
+      snapshot: updateModule(snapshot, instance, attempt.publicState),
+      hit: attempt.hit,
+      solved: definition.isSolved?.(attempt.publicState) ?? false,
     };
   }, (snapshot) => {
     requireSupportedVersion(snapshot);
@@ -185,4 +207,6 @@ const testModule: ModuleDefinition = {
   },
 };
 
-export const { generate, reduceAction, validate, getPublicState, reduceRound } = createEngine([testModule]);
+export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, functionShooter, ideInspection, productPool];
+
+export const { generate, reduceAction, validate, getPublicState, reduceRound } = createEngine(DEFAULT_MODULE_DEFINITIONS);

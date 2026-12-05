@@ -1,3 +1,6 @@
+import { getFunctionShooterManual } from '../modules/function-shooter/manual.js';
+import { getIdeInspectionManual } from '../modules/ide-inspection/manual.js';
+import { getProductPoolManual } from '../modules/product-pool/manual.js';
 import type { Difficulty } from './layout.js';
 
 export interface ManualEntry {
@@ -20,11 +23,18 @@ const testModuleManual: Omit<ManualEntry, 'difficulty'> = {
   ],
 };
 
-const entries = new Map([[testModuleManual.moduleId, testModuleManual]]);
+type ManualSource = (difficulty: Difficulty) => Omit<ManualEntry, 'difficulty'>;
+
+const MODULE_MANUALS: ReadonlyMap<string, ManualSource> = new Map<string, ManualSource>([
+  [testModuleManual.moduleId, () => testModuleManual],
+  ['function-shooter', getFunctionShooterManual],
+  ['ide-inspection', getIdeInspectionManual],
+  ['product-pool', getProductPoolManual],
+]);
 
 export function getManual(difficulty: Difficulty, moduleIds: readonly string[]): readonly ManualEntry[] {
   return [...new Set(moduleIds)].map((moduleId) => {
-    const entry = entries.get(moduleId);
+    const entry = MODULE_MANUALS.get(moduleId)?.(difficulty);
     if (!entry) {
       throw new RangeError(`No manual entry for module: ${moduleId}`);
     }

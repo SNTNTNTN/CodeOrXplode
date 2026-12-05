@@ -8,7 +8,7 @@ Admin routes need `Authorization: Bearer <token>` from `POST /api/admin/login`. 
 
 Exactly one event is active. The server creates `Event 1` on first start. Every new session is linked to the active event and copies its round settings (`durationMs`, `maxStrikes`, `strikePenaltyMs`, `mode`) when it is created, so changing settings only affects later sessions. If a player doesn't send `difficulty`, the event's difficulty is used. While `acceptingSessions` is `false`, `POST /api/sessions` answers `409 NOT_ACCEPTING`.
 
-`activeModuleTypes` and `moduleCount` are stored but not yet used for layout, since `test-module` is still the only playable module.
+`activeModuleTypes` and `moduleCount` are stored but not yet used for layout. Rounds always use the server's three playable modules.
 
 ```http
 GET /api/settings

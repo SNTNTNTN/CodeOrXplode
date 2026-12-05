@@ -1,12 +1,43 @@
 import type { StateValue } from '@codeorxplode/game-engine';
 import type { ComponentType } from 'react';
+import { FunctionShooterModule } from './function-shooter/FunctionShooterModule.js';
+import { IdeInspectionModule } from './ide-inspection/IdeInspectionModule.js';
+import { getPoolSettleMs } from './product-pool/pool-playback.js';
+import { ProductPoolModule } from './product-pool/ProductPoolModule.js';
 import { TestModule } from './test-module/index.js';
+
+export type ModuleOutcome = 'hit' | 'miss' | 'rejected';
+
+export interface ModuleAttempt {
+  readonly outcome: ModuleOutcome;
+  readonly payload: unknown;
+  readonly previousState: StateValue;
+  readonly at: number;
+}
 
 export interface ModuleViewProps {
   readonly publicState: StateValue;
   readonly onAction: (payload: unknown) => void;
+  readonly lastAttempt?: ModuleAttempt;
+  readonly pending?: boolean;
+  readonly disabled?: boolean;
 }
 
-export const moduleRegistry: Readonly<Partial<Record<string, ComponentType<ModuleViewProps>>>> = {
-  'test-module': TestModule,
+export interface ModuleRegistration {
+  readonly label: string;
+  readonly View: ComponentType<ModuleViewProps>;
+  readonly getSettleMs?: (attempt: ModuleAttempt | undefined) => number;
+}
+
+export const moduleRegistry: Readonly<Partial<Record<string, ModuleRegistration>>> = {
+  'function-shooter': { label: 'Function Shooter', View: FunctionShooterModule },
+  'ide-inspection': { label: 'IDE Inspection', View: IdeInspectionModule },
+  'product-pool': { label: 'Product Pool', View: ProductPoolModule, getSettleMs: getPoolSettleMs },
+  'test-module': { label: 'Test Module', View: TestModule },
 };
+
+export const GAME_MODULE_IDS: readonly string[] = ['function-shooter', 'ide-inspection', 'product-pool'];
+
+export const MODULE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(moduleRegistry).flatMap(([moduleId, registration]) => (registration ? [[moduleId, registration.label]] : [])),
+);
