@@ -3,6 +3,7 @@ import {
   getOfflineReadiness,
   loadOfflineTicket,
   requestPersistentStorage,
+  syncPendingOfflineResults,
   type OfflineReadiness,
   type OfflineStorage,
   type OfflineTicket,
@@ -22,6 +23,7 @@ export type RoundSourceOptions = Omit<BootstrapOptions, 'storage' | 'nickname'> 
 async function prepareRound(options: RoundSourceOptions): Promise<RoundSource> {
   const storage = await openRoundStorage();
   void requestPersistentStorage();
+  void syncPendingOfflineResults(storage).catch(() => undefined);
   if (options.nickname) {
     await storage.saveConfig(PLAYER_NICKNAME_KEY, options.nickname);
   }

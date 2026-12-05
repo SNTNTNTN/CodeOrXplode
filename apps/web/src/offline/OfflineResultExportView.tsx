@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import type { OfflineResultSyncStatus } from './offline-result-sync.js';
 import type { OfflineResultExport } from './result-payload.js';
-import { buildResultQrMatrix, qrMatrixToPath } from './result-qr.js';
 
 export interface OfflineResultExportViewProps {
   readonly result: OfflineResultExport;
+  readonly syncStatus?: OfflineResultSyncStatus;
+  readonly syncError?: string | null;
+  readonly onRetrySync?: () => void;
 }
 
 function downloadPayload(result: OfflineResultExport): void {
@@ -15,34 +18,46 @@ function downloadPayload(result: OfflineResultExport): void {
   URL.revokeObjectURL(url);
 }
 
-export function OfflineResultExportView({ result }: OfflineResultExportViewProps) {
+export function OfflineResultExportView({
+  result,
+  syncStatus = 'pending',
+  syncError = null,
+  onRetrySync,
+}: OfflineResultExportViewProps) {
   const [copied, setCopied] = useState(false);
-  const matrix = useMemo(() => (result.transport === 'qr' ? buildResultQrMatrix(result.payload) : null), [result]);
 
   const copyPayload = async () => {
     await navigator.clipboard?.writeText(result.payload);
     setCopied(true);
   };
 
+  if (syncStatus === 'uploaded') {
+    return (
+      <section className="offline-result-export" aria-label="Offline result status">
+        <p>Result uploaded to the booth server and queued for staff approval.</p>
+      </section>
+    );
+  }
+
   return (
-    <section className="offline-result-export" aria-label="Offline result">
-      <p>Show this to the booth staff to submit your result. It stays saved on this phone until it is confirmed.</p>
-      {matrix ? (
-        <svg
-          role="img"
-          aria-label="Offline result QR code"
-          viewBox={`0 0 ${matrix.length} ${matrix.length}`}
-          shapeRendering="crispEdges"
-          style={{ width: '100%', maxWidth: 360, background: '#fff' }}
-        >
-          <path d={qrMatrixToPath(matrix)} fill="#000" />
-        </svg>
-      ) : (
-        <p>This result is too large for a QR code. Copy it or download it and give it to the booth staff.</p>
-      )}
-      <textarea readOnly value={result.payload} rows={4} style={{ width: '100%' }} aria-label="Offline result code" />
-      <button type="button" onClick={() => void copyPayload()}>{copied ? 'Copied' : 'Copy result'}</button>
-      <button type="button" onClick={() => downloadPayload(result)}>Download result</button>
+    <section className="offline-result-export" aria-label="Offline result sync">
+      <p>
+        {syncStatus === 'syncing'
+          ? 'Connection detected. Uploading your offline result to the booth server…'
+          : 'Saved on this phone. Your result will upload automatically when you are back online.'}
+      </p>
+      {syncError ? <p role="alert">{syncError}</p> : null}
+      {onRetrySync ? (
+        <button type="button" disabled={syncStatus === 'syncing'} onClick={onRetrySync}>
+          {syncStatus === 'syncing' ? 'Syncing…' : 'Sync now'}
+        </button>
+      ) : null}
+      <details>
+        <summary>Manual backup</summary>
+        <textarea readOnly value={result.payload} rows={4} style={{ width: '100%' }} aria-label="Offline result code" />
+        <button type="button" onClick={() => void copyPayload()}>{copied ? 'Copied' : 'Copy result'}</button>
+        <button type="button" onClick={() => downloadPayload(result)}>Download result</button>
+      </details>
     </section>
   );
 }

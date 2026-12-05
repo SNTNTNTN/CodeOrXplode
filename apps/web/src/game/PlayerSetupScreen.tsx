@@ -1,6 +1,7 @@
 import { ActionButton, ChoiceGroup, PlayerScreen, TextField, THEME, type ChoiceOption } from '@codeorxplode/ui';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { syncPendingOfflineResults } from '../offline/index.js';
 import { MockAdapterNotice } from './MockAdapterNotice.js';
 import { JOIN_CODE_LENGTH, NICKNAME_MAX_LENGTH } from './player-input.js';
 import { PLAYER_PATHS } from './player-paths.js';
@@ -14,6 +15,7 @@ import {
   type SetupErrors,
   type SetupForm,
 } from './player-setup.js';
+import { openRoundStorage } from './round/round-storage.js';
 import { useSessionAdapter } from './session/SessionAdapterProvider.js';
 import { SessionAdapterError, type PlayerMode } from './session/session-types.js';
 
@@ -38,6 +40,19 @@ export function PlayerSetupScreen({ initialJoinCode }: PlayerSetupScreenProps) {
   const [errors, setErrors] = useState<SetupErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const syncQueuedResults = () => {
+      void openRoundStorage()
+        .then((storage) => syncPendingOfflineResults(storage))
+        .catch(() => undefined);
+    };
+    syncQueuedResults();
+    window.addEventListener('online', syncQueuedResults);
+    return () => {
+      window.removeEventListener('online', syncQueuedResults);
+    };
+  }, []);
 
   const updateForm = (patch: Partial<SetupForm>) => {
     setForm((current) => ({ ...current, ...patch }));
