@@ -1,5 +1,7 @@
 # Running the booth server
 
+This page is for developers. The step-by-step guide for whoever runs the booth is `deployment/operator-guide.md`.
+
 One laptop runs everything: `npm start` builds every workspace and then starts `apps/server`, which serves the built web app from `apps/web/dist`, the API, Socket.IO and `/health` on one port. All assets are bundled locally, so the booth works without internet.
 
 ```bash
@@ -21,6 +23,9 @@ To restart without rebuilding, run `npm run start -w @codeorxplode/server`. Duri
 | `TLS_CERT`, `TLS_KEY` | unset | Paths to a PEM certificate and key; when both are set the server uses HTTPS |
 | `ADMIN_PASSWORD` | unset | Password for `POST /api/admin/login`; admin login is disabled while it is unset |
 | `ADMIN_SECRET` | random per start | Key that signs admin tokens; set it so admin logins survive a server restart |
+| `BACKUP_DIR` | `apps/server/data/backups` | Where database backups go |
+| `BACKUP_INTERVAL_MS` | `300000` | Automatic backup interval; `0` turns the timer off (the shutdown backup still runs) |
+| `BACKUP_KEEP` | `48` | How many backups to keep; older ones are deleted |
 
 ## Database
 
@@ -28,7 +33,24 @@ SQLite runs through `better-sqlite3` in WAL mode with foreign keys on. On every 
 
 `sessions.session_id`, `actions.action_id`, `results.session_id` and `claims.session_id` are unique, so a replayed action or a second result or claim for the same session is rejected by the database. Use `withTransaction(db, fn)` for writes that touch more than one table, and `isUniqueConstraintError` to turn duplicates into an idempotent response.
 
-To reset the event data, stop the server and delete the `apps/server/data/` folder.
+To reset the event data, stop the server and delete the `apps/server/data/` folder. To start a new event while keeping history, use the event reset in the admin API instead (`docs/booth-api.md`).
+
+## Backups
+
+While the server runs it copies the database every five minutes and once more on shutdown (Ctrl+C), using SQLite's online backup, so a copy is always consistent even mid-round. Backups land in `BACKUP_DIR` as `codeorxplode-<time>.db`, and only the newest `BACKUP_KEEP` are kept. The code is in `apps/server/src/database/backup.ts`.
+
+```bash
+npm run backup -w @codeorxplode/server
+npm run backup -w @codeorxplode/server -- --list
+npm run restore -w @codeorxplode/server
+npm run restore -w @codeorxplode/server -- path/to/file.db
+```
+
+`backup` works while the server is running. `restore` without a file takes the newest backup. It refuses to run while something answers on `PORT`, checks the file's integrity first, and saves the current database as `codeorxplode-<time>-before-restore.db`, which is never pruned automatically. All four commands read `DB_PATH`, `BACKUP_DIR` and `PORT` like the server, and need a build (`npm start` or `npm run build`) first.
+
+## QA harness
+
+`npm run qa -w @codeorxplode/server` starts real servers on temporary databases and drives them over HTTP and Socket.IO. It checks 20 concurrent rounds (`QA_SESSIONS=50` for more), duplicate and stale actions, reconnect, concurrent reward claims, duplicate offline QR imports, payload limits, LAN reachability and that the web build loads nothing from the internet, backup and restore, restarts with running rounds, and deadline expiry. It prints PASS or FAIL per scenario and writes a JSON report to `apps/server/data/qa-reports/`. It does not touch the booth database. Run `npm run build` first so the web build check has something to look at. Results from the last recorded run are in `deployment/qa-results.md`.
 
 `GET /health` returns `{ "status": "ok", "db": "ok", "uptimeMs": 1234 }`, or status `503` with `"error"` if the database can't be queried.
 

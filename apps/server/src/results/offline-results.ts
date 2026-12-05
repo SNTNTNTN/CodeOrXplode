@@ -91,6 +91,7 @@ interface TicketRow {
   participant_id: string | null;
   difficulty: Difficulty;
   issued_at_ms: number;
+  event_id: number | null;
 }
 
 interface ImportRow {
@@ -204,9 +205,11 @@ export function createOfflineResultService({ db, now = Date.now, roundSettings }
 
   const insertTicket = db.prepare(`
     INSERT INTO offline_tickets
-      (session_id, seed, engine_version, module_id, settings, token_hash, nickname, participant_id, difficulty, issued_at_ms)
+      (session_id, seed, engine_version, module_id, settings, token_hash, nickname, participant_id, difficulty, issued_at_ms,
+       event_id)
     VALUES
-      (@sessionId, @seed, @engineVersion, @moduleId, @settings, @tokenHash, @nickname, @participantId, @difficulty, @issuedAtMs)
+      (@sessionId, @seed, @engineVersion, @moduleId, @settings, @tokenHash, @nickname, @participantId, @difficulty, @issuedAtMs,
+       (SELECT id FROM events WHERE active = 1))
   `);
   const selectTicket = db.prepare('SELECT * FROM offline_tickets WHERE session_id = ?');
   const selectImport = db.prepare('SELECT * FROM offline_imports WHERE import_id = ?');
@@ -225,9 +228,11 @@ export function createOfflineResultService({ db, now = Date.now, roundSettings }
   `);
   const insertSession = db.prepare(`
     INSERT INTO sessions
-      (session_id, seed, engine_version, revision, status, state, player_token_hash, participant_id, nickname, difficulty)
+      (session_id, event_id, seed, engine_version, revision, status, state, player_token_hash, participant_id, nickname,
+       difficulty)
     VALUES
-      (@sessionId, @seed, @engineVersion, @revision, @status, @state, @tokenHash, @participantId, @nickname, @difficulty)
+      (@sessionId, @eventId, @seed, @engineVersion, @revision, @status, @state, @tokenHash, @participantId, @nickname,
+       @difficulty)
   `);
   const insertResult = db.prepare(`
     INSERT OR IGNORE INTO results
@@ -247,7 +252,7 @@ export function createOfflineResultService({ db, now = Date.now, roundSettings }
     return {
       importId: row.import_id,
       sessionId: row.session_id,
-      eventId: null,
+      eventId: ticket.event_id === null ? null : String(ticket.event_id),
       playerName: ticket.nickname,
       moduleId: ticket.module_id,
       mode: settings.mode,
@@ -364,6 +369,7 @@ export function createOfflineResultService({ db, now = Date.now, roundSettings }
       const round = finishedRoundState(replay, result);
       insertSession.run({
         sessionId: ticket.session_id,
+        eventId: ticket.event_id,
         seed: ticket.seed,
         engineVersion: replay.engineVersion,
         revision: result.revision,

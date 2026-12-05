@@ -1,8 +1,11 @@
 import express, { type ErrorRequestHandler, type Request, type RequestHandler, type Response } from 'express';
 import { SessionError, type SessionErrorCode, type SessionService } from '../sessions/index.js';
 import type { AdminAuth } from './admin-auth.js';
+import { readBearerToken } from './bearer.js';
 
 export { createAdminAuth, type AdminAuth, type AdminAuthOptions, type LoginResult } from './admin-auth.js';
+export { createBoothRouter, type BoothRouterDependencies } from './booth.js';
+export { readBearerToken } from './bearer.js';
 
 export const MAX_PAYLOAD_BYTES = 16 * 1024;
 
@@ -10,17 +13,12 @@ const STATUS_BY_ERROR: Record<SessionErrorCode, number> = {
   NOT_FOUND: 404,
   UNAUTHORIZED: 401,
   INVALID_INPUT: 400,
+  NOT_ACCEPTING: 409,
 };
 
 export interface ApiDependencies {
   sessions: SessionService;
   adminAuth: AdminAuth;
-}
-
-export function readBearerToken(req: Request): string | undefined {
-  const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer ')) return undefined;
-  return header.slice('Bearer '.length).trim() || undefined;
 }
 
 function sendError(res: Response, status: number, error: string, message?: string): void {

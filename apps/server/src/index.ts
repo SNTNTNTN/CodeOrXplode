@@ -5,11 +5,28 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
 import { Server as SocketIOServer } from 'socket.io';
-import { createAdminAuth, createApiRouter, MAX_PAYLOAD_BYTES, type AdminAuthOptions } from './api/index.js';
+import { createAdminAuth, createApiRouter, createBoothRouter, MAX_PAYLOAD_BYTES, type AdminAuthOptions } from './api/index.js';
+import {
+  DEFAULT_BACKUP_DIR,
+  DEFAULT_BACKUP_INTERVAL_MS,
+  DEFAULT_BACKUPS_KEPT,
+  startBackupSchedule,
+  type BackupOptions,
+  type BackupSchedule,
+} from './database/backup.js';
 import { checkDatabase, DEFAULT_DB_PATH, openDatabase, runMigrations, type Db } from './database/index.js';
+import { createEventService, type EventService } from './events/index.js';
+import { createLeaderboardService, type LeaderboardService } from './leaderboard/index.js';
 import { listLanAddresses } from './network.js';
 import { createOfflineResultService, createOfflineResultsRouter, type OfflineResultService } from './results/index.js';
-import { createSessionService, type SessionService, type SessionServiceOptions } from './sessions/index.js';
+import { createRewardService, type RewardService } from './rewards/index.js';
+import {
+  createSessionService,
+  DEFAULT_ROUND_SETTINGS,
+  PLAYABLE_MODULE_IDS,
+  type SessionService,
+  type SessionServiceOptions,
+} from './sessions/index.js';
 import { registerSocketHandlers } from './sockets/index.js';
 
 export const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -26,6 +43,7 @@ export interface ServerOptions {
   admin?: AdminAuthOptions;
   roundSettings?: SessionServiceOptions['roundSettings'];
   now?: () => number;
+  backup?: BackupOptions;
 }
 
 export interface CodeOrXplodeServer {
@@ -35,15 +53,37 @@ export interface CodeOrXplodeServer {
   db: Db;
   sessions: SessionService;
   offlineResults: OfflineResultService;
+  events: EventService;
+  rewards: RewardService;
+  leaderboard: LeaderboardService;
+  backups: BackupSchedule | null;
   close: () => Promise<void>;
 }
 
 export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
   const startedAt = Date.now();
   const webDist = options.webDist ?? WEB_DIST;
-  const db: Db = openDatabase(options.dbPath ?? DEFAULT_DB_PATH);
+  const dbPath = options.dbPath ?? DEFAULT_DB_PATH;
+  const db: Db = openDatabase(dbPath);
   runMigrations(db);
-  const sessions = createSessionService({ db, now: options.now, roundSettings: options.roundSettings });
+  const backups =
+    options.backup && dbPath !== ':memory:'
+      ? startBackupSchedule(db, options.backup, (error) => console.error('database backup failed', error))
+      : null;
+  const events = createEventService({
+    db,
+    now: options.now,
+    defaults: {
+      roundSettings: { ...DEFAULT_ROUND_SETTINGS, ...options.roundSettings },
+      difficulty: 'easy',
+      activeModuleTypes: PLAYABLE_MODULE_IDS,
+      moduleCount: 3,
+    },
+  });
+  events.ensureActive();
+  const sessions = createSessionService({ db, now: options.now, roundSettings: options.roundSettings, events });
+  const rewards = createRewardService({ db, events, now: options.now });
+  const leaderboard = createLeaderboardService({ db, events });
   const adminAuth = createAdminAuth(options.admin);
   const offlineResults = createOfflineResultService({ db, now: options.now, roundSettings: options.roundSettings });
 
@@ -60,6 +100,7 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
   });
 
   app.use('/api', createOfflineResultsRouter({ offlineResults, adminAuth }));
+  app.use('/api', createBoothRouter({ events, rewards, leaderboard, adminAuth, maxPayloadBytes: MAX_PAYLOAD_BYTES }));
   app.use('/api', createApiRouter({ sessions, adminAuth }));
 
   app.use(express.static(webDist));
@@ -82,10 +123,14 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
   async function close(): Promise<void> {
     sessions.close();
     await new Promise<void>((resolve) => io.close(() => resolve()));
+    if (backups) {
+      backups.stop();
+      if (db.open) await backups.runBackup('shutdown');
+    }
     if (db.open) db.close();
   }
 
-  return { app, httpServer, io, db, sessions, offlineResults, close };
+  return { app, httpServer, io, db, sessions, offlineResults, events, rewards, leaderboard, backups, close };
 }
 
 function readTlsFromEnv(env: NodeJS.ProcessEnv): TlsFiles | undefined {
@@ -98,6 +143,14 @@ function readTlsFromEnv(env: NodeJS.ProcessEnv): TlsFiles | undefined {
   return { certPath, keyPath };
 }
 
+function readBackupFromEnv(env: NodeJS.ProcessEnv): BackupOptions {
+  const intervalMs = Number(env.BACKUP_INTERVAL_MS ?? DEFAULT_BACKUP_INTERVAL_MS);
+  const keep = Number(env.BACKUP_KEEP ?? DEFAULT_BACKUPS_KEPT);
+  if (!Number.isSafeInteger(intervalMs) || intervalMs < 0) throw new Error('BACKUP_INTERVAL_MS must be 0 or more');
+  if (!Number.isSafeInteger(keep) || keep < 1) throw new Error('BACKUP_KEEP must be 1 or more');
+  return { dir: env.BACKUP_DIR ?? DEFAULT_BACKUP_DIR, intervalMs, keep };
+}
+
 function start(): void {
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? '0.0.0.0';
@@ -107,6 +160,7 @@ function start(): void {
     dbPath,
     tls,
     admin: { password: process.env.ADMIN_PASSWORD, secret: process.env.ADMIN_SECRET },
+    backup: readBackupFromEnv(process.env),
   });
   const protocol = tls ? 'https' : 'http';
 
@@ -116,6 +170,7 @@ function start(): void {
 
   server.httpServer.listen(port, host, () => {
     console.log(`database: ${dbPath}`);
+    if (server.backups) console.log(`backups: ${process.env.BACKUP_DIR ?? DEFAULT_BACKUP_DIR}`);
     if (!process.env.ADMIN_PASSWORD) console.warn('ADMIN_PASSWORD is not set; admin login is disabled');
     console.log(`server listening on ${protocol}://localhost:${port}`);
     for (const address of listLanAddresses()) {

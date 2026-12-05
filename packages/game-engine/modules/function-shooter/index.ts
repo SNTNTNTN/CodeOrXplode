@@ -1,19 +1,18 @@
-import type { ModuleDefinition } from '../../src/index.js';
+import type { ResolvedModuleDefinition } from '../../src/index.js';
 import { FUNCTION_SHOOTER_ID, generatePuzzle, isHit, isShot, readFunctionShooterState } from './rules.js';
 
 export { getFunctionShooterManual } from './manual.js';
 
-export const functionShooter: ModuleDefinition = {
+export const functionShooter: ResolvedModuleDefinition = {
   moduleId: FUNCTION_SHOOTER_ID,
   generate: generatePuzzle,
   validateAttempt: isShot,
-  validate(publicState, _solution, payload) {
+  resolveAttempt(publicState, _solution, payload) {
     const state = readFunctionShooterState(publicState);
-    return state !== undefined && isShot(payload) && isHit(state, payload);
-  },
-  reduceAction(publicState) {
-    const state = readFunctionShooterState(publicState);
-    return state ? { ...state, solved: true } : publicState;
+    if (!state || state.solved || !isShot(payload) || payload.type !== state.type) return undefined;
+    return isHit(state, payload)
+      ? { publicState: { ...state, solved: true }, hit: true }
+      : { publicState, hit: false };
   },
   isSolved(publicState) {
     return readFunctionShooterState(publicState)?.solved === true;
