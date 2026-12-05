@@ -1,6 +1,7 @@
 import type { GameSnapshot, ModuleAction, ModuleInstance } from '@codeorxplode/shared';
 import { functionShooter } from '../modules/function-shooter/index.js';
 import { ideInspection } from '../modules/ide-inspection/definition.js';
+import { letterLock } from '../modules/letter-lock/definition.js';
 import { productPool } from '../modules/product-pool/definition.js';
 import { createPrng } from './prng.js';
 import { createRoundReducer } from './round.js';
@@ -207,6 +208,6 @@ const testModule: ModuleDefinition = {
   },
 };
 
-export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, functionShooter, ideInspection, productPool];
+export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, functionShooter, ideInspection, letterLock, productPool];
 
 export const { generate, reduceAction, validate, getPublicState, reduceRound } = createEngine(DEFAULT_MODULE_DEFINITIONS);
