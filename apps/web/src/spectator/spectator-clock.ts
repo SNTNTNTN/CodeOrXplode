@@ -28,3 +28,19 @@ export function formatSpectatorTimer(remainingMs: number): string {
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
+
+export function formatSpectatorTimerWithCentiseconds(remainingMs: number): {
+  readonly main: string;
+  readonly centiseconds: string;
+} {
+  const clampedMs = Math.max(0, Math.floor(remainingMs));
+  const totalSeconds = Math.floor(clampedMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  const centiseconds = Math.floor((clampedMs % 1000) / 10);
+  return {
+    main: `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`,
+    centiseconds: `.${String(centiseconds).padStart(2, '0')}`,
+  };
+}
+
