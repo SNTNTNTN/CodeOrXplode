@@ -19,7 +19,7 @@ import { toRoundSettings, type EventService } from '../events/index.js';
 import { createToken, hashToken, tokenMatchesHash } from './tokens.js';
 
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'];
-export const PLAYABLE_MODULE_IDS: readonly string[] = ['function-shooter', 'hold-button', 'ide-inspection', 'ide-keypad', 'letter-lock', 'product-pool'];
+export const PLAYABLE_MODULE_IDS: readonly string[] = ['code-output', 'function-shooter', 'hold-button', 'ide-inspection', 'ide-keypad', 'letter-lock', 'product-pool'];
 export const DEFAULT_ROUND_SETTINGS: Omit<RoundSettings, 'difficulty'> = {
   durationMs: 300_000,
   maxStrikes: 3,
