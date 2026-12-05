@@ -65,63 +65,30 @@ export function OfflineResultsPanel({
       <section className="booth-section">
         <div className="booth-section-header">
           <div>
-            <h2>Manual Offline Result Import</h2>
+            <h2>Offline Review Queue</h2>
             <span className="booth-muted">
-              Paste a JSON offline round payload for deterministic validation and leaderboard approval
+              Offline rounds upload automatically when players reconnect and appear here for deterministic validation and approval
             </span>
           </div>
-          <span className="booth-pill">{pendingCount} pending review</span>
-        </div>
-
-        {importError ? (
-          <div className="booth-error" role="alert">
-            {importError}
-          </div>
-        ) : null}
-        {importFeedback ? <div className="booth-success">{importFeedback}</div> : null}
-
-        <form className="booth-form" onSubmit={handleImportSubmit}>
-          <label className="booth-field">
-            <span>Serialized Offline Result JSON</span>
-            <textarea
-              className="booth-input booth-textarea"
-              rows={3}
-              placeholder='{"sessionId":"sess-offline-902","playerName":"Barbara","difficulty":"normal","elapsedMs":65000,"strikes":0}'
-              value={rawPayload}
-              onChange={(event) => {
-                setRawPayload(event.target.value);
-                setImportError(null);
-              }}
-              disabled={importing}
-            />
-          </label>
-          <div className="booth-actions">
-            <button type="submit" className="booth-btn booth-btn-primary" disabled={importing}>
-              {importing ? 'Importing...' : 'Import Payload'}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <section className="booth-section">
-        <div className="booth-section-header">
-          <h2>Offline Review Queue</h2>
-          <div className="booth-segmented" role="group" aria-label="Offline status filter">
-            {FILTERS.map((status) => (
-              <button
-                key={status}
-                type="button"
-                className={`booth-seg-btn ${filter === status ? 'booth-seg-btn-active' : ''}`}
-                onClick={() => setFilter(status)}
-              >
-                {status}
-              </button>
-            ))}
+          <div className="booth-inline-actions">
+            <span className="booth-pill">{pendingCount} pending review</span>
+            <div className="booth-segmented" role="group" aria-label="Offline status filter">
+              {FILTERS.map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  className={`booth-seg-btn ${filter === status ? 'booth-seg-btn-active' : ''}`}
+                  onClick={() => setFilter(status)}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {filteredEntries.length === 0 ? (
-          <p className="booth-muted">No offline imports match the current filter.</p>
+          <p className="booth-muted">No offline submissions match the current filter.</p>
         ) : (
           <div className="booth-table-wrap">
             <table className="booth-table">
@@ -214,6 +181,42 @@ export function OfflineResultsPanel({
             </table>
           </div>
         )}
+      </section>
+
+      <section className="booth-section">
+        <details>
+          <summary>Manual Fallback Import</summary>
+          <p className="booth-muted">
+            Paste a backup offline result payload if a player device could not reconnect automatically.
+          </p>
+          {importError ? (
+            <div className="booth-error" role="alert">
+              {importError}
+            </div>
+          ) : null}
+          {importFeedback ? <div className="booth-success">{importFeedback}</div> : null}
+          <form className="booth-form" onSubmit={handleImportSubmit}>
+            <label className="booth-field">
+              <span>Serialized Offline Result Payload</span>
+              <textarea
+                className="booth-input booth-textarea"
+                rows={3}
+                placeholder='["cxr",1,"session-id","token","0.1.0",...]'
+                value={rawPayload}
+                onChange={(event) => {
+                  setRawPayload(event.target.value);
+                  setImportError(null);
+                }}
+                disabled={importing}
+              />
+            </label>
+            <div className="booth-actions">
+              <button type="submit" className="booth-btn booth-btn-primary" disabled={importing}>
+                {importing ? 'Importing...' : 'Import Payload'}
+              </button>
+            </div>
+          </form>
+        </details>
       </section>
     </div>
   );
