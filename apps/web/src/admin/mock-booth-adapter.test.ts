@@ -66,6 +66,9 @@ describe('createMockBoothAdapter', () => {
     const adapter = createMockBoothAdapter({ nowMs: () => 1_800_000_000_000 });
     expect(adapter.isMock).toBe(true);
 
+    const catalog = await adapter.getModuleCatalog();
+    expect(catalog.some((entry) => entry.moduleType === 'ide-inspection' && entry.productionReady)).toBe(true);
+
     const updated = await adapter.updateSettings({
       activeModuleTypes: ['function-shooter', 'custom-future-module'],
     });

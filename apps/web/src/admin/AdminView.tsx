@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AdminLogin } from './AdminLogin';
 import { EventSettingsPanel } from './EventSettingsPanel';
+import { OfflineResultsPanel } from './OfflineResultsPanel';
 import type {
   AdminAuthState,
   AdminLoginResult,
@@ -15,9 +16,9 @@ import type {
   RewardPolicyUpdate,
   SpectatorSessionSummary,
 } from './booth-contract';
-import { formatDurationMs } from './format-ms';
 import { defaultBoothAdapter } from './mock-booth-adapter';
 import { RewardsOverview } from './rewards';
+import { EventStatsPanel } from './stats';
 import jetbrainsMonoWhite from '../spectator/assets/jetbrains-mono-white.svg';
 import './admin.css';
 
@@ -189,15 +190,26 @@ export function AdminView({
     }
   }
 
+  async function handleImportOffline(rawPayload: string): Promise<OfflineResultImport> {
+    setErrorMessage(null);
+    const imported = await adapter.importOfflineResult(rawPayload);
+    await loadAll();
+    return imported;
+  }
+
   async function handleApproveOffline(importId: string) {
     await runAction(() => adapter.approveOfflineResult(importId), 'Failed to approve offline result');
   }
 
-  async function handleRejectOffline(importId: string) {
+  async function handleRejectOffline(importId: string, reason: string) {
     await runAction(
-      () => adapter.rejectOfflineResult(importId, 'Rejected during admin review'),
+      () => adapter.rejectOfflineResult(importId, reason),
       'Failed to reject offline result',
     );
+  }
+
+  async function handleExportCsv(): Promise<string> {
+    return adapter.exportStatsCsv();
   }
 
   if (!authState.authenticated) {
@@ -210,188 +222,112 @@ export function AdminView({
     );
   }
 
+  const pendingOfflineCount = offlineResults.filter((entry) => entry.status === 'pending').length;
+
   return (
     <div className="booth-shell">
       <div className="jb-spectrum-bar" />
-      <div className="booth-content">
-        <header className="booth-header">
-          <div className="booth-header-brand">
-            <img src={jetbrainsMonoWhite} alt="JetBrains" className="jb-brand-logo-compact" />
-            <div>
-              <h1>Booth Admin</h1>
-              {settings ? (
-                <span className="booth-muted">
-                  {settings.eventName} ({settings.eventId})
-                </span>
-              ) : null}
-            </div>
-          </div>
-          <div className="booth-inline-actions">
-            {adapter.isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
-            <button type="button" className="booth-btn" onClick={() => void handleLogout()}>
-              Sign Out
-            </button>
-          </div>
-        </header>
 
-      {errorMessage ? (
-        <div className="booth-error" role="alert">
-          {errorMessage}
+      <header className="booth-topbar">
+        <div className="booth-topbar-brand">
+          <img src={jetbrainsMonoWhite} alt="JetBrains" className="booth-logo" />
+          <span className="booth-divider" aria-hidden="true" />
+          <h1>Booth Admin</h1>
+          {settings ? (
+            <span className="booth-event-meta">
+              {settings.eventName} · <code>{settings.eventId}</code>
+            </span>
+          ) : null}
         </div>
-      ) : null}
 
-      <nav className="booth-tabs" aria-label="Admin sections">
-        <button
-          type="button"
-          className={`booth-tab ${activeTab === 'settings' ? 'booth-tab-active' : ''}`}
-          onClick={() => setActiveTab('settings')}
-        >
-          Settings &amp; Rounds
-        </button>
-        <button
-          type="button"
-          className={`booth-tab ${activeTab === 'rewards' ? 'booth-tab-active' : ''}`}
-          onClick={() => setActiveTab('rewards')}
-        >
-          Rewards
-        </button>
-        <button
-          type="button"
-          className={`booth-tab ${activeTab === 'offline' ? 'booth-tab-active' : ''}`}
-          onClick={() => setActiveTab('offline')}
-        >
-          Offline Results
-        </button>
-        <button
-          type="button"
-          className={`booth-tab ${activeTab === 'stats' ? 'booth-tab-active' : ''}`}
-          onClick={() => setActiveTab('stats')}
-        >
-          Statistics
-        </button>
-      </nav>
+        <div className="booth-inline-actions">
+          {adapter.isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
+          <button type="button" className="booth-btn" onClick={() => void handleLogout()}>
+            Sign Out
+          </button>
+        </div>
+      </header>
 
-      {activeTab === 'settings' ? (
-        <EventSettingsPanel
-          events={events}
-          settings={settings}
-          catalog={catalog}
-          activeSessions={activeSessions}
-          onSelectEvent={handleSelectEvent}
-          onCreateEvent={handleCreateEvent}
-          onSaveSettings={handleSaveSettings}
-          onStartRound={handleStartRound}
-          onToggleAccepting={handleToggleAccepting}
-          onResetSession={handleResetSession}
-          onResetSpectator={handleResetSpectator}
-          onCloseEvent={handleCloseEvent}
-        />
-      ) : null}
+      <div className="booth-content">
+        {errorMessage ? (
+          <div className="booth-error" role="alert">
+            {errorMessage}
+          </div>
+        ) : null}
 
-      {activeTab === 'rewards' ? (
-        <RewardsOverview
-          inventory={inventory}
-          claims={claims}
-          busyClaimId={busyClaimId}
-          onUpdatePolicy={handleUpdateRewardPolicy}
-          onConfirmClaim={(claimId) => void handleConfirmClaim(claimId)}
-        />
-      ) : null}
+        <nav className="booth-tabs" aria-label="Admin sections">
+          <button
+            type="button"
+            className={`booth-tab ${activeTab === 'settings' ? 'booth-tab-active' : ''}`}
+            onClick={() => setActiveTab('settings')}
+          >
+            Settings &amp; Rounds
+          </button>
+          <button
+            type="button"
+            className={`booth-tab ${activeTab === 'rewards' ? 'booth-tab-active' : ''}`}
+            onClick={() => setActiveTab('rewards')}
+          >
+            Rewards
+          </button>
+          <button
+            type="button"
+            className={`booth-tab ${activeTab === 'offline' ? 'booth-tab-active' : ''}`}
+            onClick={() => setActiveTab('offline')}
+          >
+            Offline Results
+            {pendingOfflineCount > 0 ? (
+              <span className="booth-tab-count">{pendingOfflineCount}</span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            className={`booth-tab ${activeTab === 'stats' ? 'booth-tab-active' : ''}`}
+            onClick={() => setActiveTab('stats')}
+          >
+            Statistics
+          </button>
+        </nav>
 
-      {activeTab === 'offline' ? (
-        <section className="booth-section">
-          <h2>Offline QR Result Imports</h2>
-          {offlineResults.length === 0 ? (
-            <p className="booth-muted">No offline imports queued.</p>
-          ) : (
-            <table className="booth-table">
-              <thead>
-                <tr>
-                  <th>Session</th>
-                  <th>Player</th>
-                  <th>Difficulty</th>
-                  <th>Claimed Score</th>
-                  <th>Status</th>
-                  <th>Review</th>
-                </tr>
-              </thead>
-              <tbody>
-                {offlineResults.map((entry) => (
-                  <tr key={entry.importId}>
-                    <td>
-                      <code>{entry.sessionId}</code>
-                    </td>
-                    <td>{entry.playerName}</td>
-                    <td>{entry.difficulty}</td>
-                    <td>{formatDurationMs(entry.claimedScoreMs)}</td>
-                    <td>
-                      <span className={`booth-status booth-status-${entry.status}`}>{entry.status}</span>
-                    </td>
-                    <td>
-                      {entry.status === 'pending' ? (
-                        <div className="booth-inline-actions">
-                          <button
-                            type="button"
-                            className="booth-btn booth-btn-primary"
-                            onClick={() => void handleApproveOffline(entry.importId)}
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            className="booth-btn booth-btn-danger"
-                            onClick={() => void handleRejectOffline(entry.importId)}
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="booth-muted">{entry.reason ?? 'Reviewed'}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-      ) : null}
+        {activeTab === 'settings' ? (
+          <EventSettingsPanel
+            events={events}
+            settings={settings}
+            catalog={catalog}
+            activeSessions={activeSessions}
+            onSelectEvent={handleSelectEvent}
+            onCreateEvent={handleCreateEvent}
+            onSaveSettings={handleSaveSettings}
+            onStartRound={handleStartRound}
+            onToggleAccepting={handleToggleAccepting}
+            onResetSession={handleResetSession}
+            onResetSpectator={handleResetSpectator}
+            onCloseEvent={handleCloseEvent}
+          />
+        ) : null}
 
-      {activeTab === 'stats' ? (
-        <section className="booth-section">
-          <h2>Event Statistics</h2>
-          {!stats ? (
-            <p className="booth-muted">Loading statistics...</p>
-          ) : (
-            <dl className="booth-kv">
-              <div>
-                <dt>Total Rounds</dt>
-                <dd>{stats.totalRounds}</dd>
-              </div>
-              <div>
-                <dt>Solved</dt>
-                <dd>{stats.solvedRounds}</dd>
-              </div>
-              <div>
-                <dt>Failed</dt>
-                <dd>{stats.failedRounds}</dd>
-              </div>
-              <div>
-                <dt>Success Rate</dt>
-                <dd>{Math.round(stats.successRate * 100)}%</dd>
-              </div>
-              <div>
-                <dt>Avg Completion</dt>
-                <dd>{stats.averageCompletionMs !== null ? formatDurationMs(stats.averageCompletionMs) : '—'}</dd>
-              </div>
-              <div>
-                <dt>Repeat Plays</dt>
-                <dd>{stats.repeatPlays}</dd>
-              </div>
-            </dl>
-          )}
-        </section>
-      ) : null}
+        {activeTab === 'rewards' ? (
+          <RewardsOverview
+            inventory={inventory}
+            claims={claims}
+            busyClaimId={busyClaimId}
+            onUpdatePolicy={handleUpdateRewardPolicy}
+            onConfirmClaim={(claimId) => void handleConfirmClaim(claimId)}
+          />
+        ) : null}
+
+        {activeTab === 'offline' ? (
+          <OfflineResultsPanel
+            entries={offlineResults}
+            onImportPayload={handleImportOffline}
+            onApprove={handleApproveOffline}
+            onReject={handleRejectOffline}
+          />
+        ) : null}
+
+        {activeTab === 'stats' ? (
+          <EventStatsPanel stats={stats} onExportCsv={handleExportCsv} />
+        ) : null}
       </div>
     </div>
   );

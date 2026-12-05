@@ -4,6 +4,8 @@ export { AdminView } from './AdminView';
 export type { AdminViewProps } from './AdminView';
 export { EventSettingsPanel } from './EventSettingsPanel';
 export type { EventSettingsPanelProps } from './EventSettingsPanel';
+export { OfflineResultsPanel } from './OfflineResultsPanel';
+export type { OfflineResultsPanelProps } from './OfflineResultsPanel';
 export {
   DEFAULT_MODULE_COUNT_BY_DIFFICULTY,
   DEFAULT_STRIKE_PENALTY_MS,
@@ -68,3 +70,14 @@ export {
   validateRewardPolicyUpdate,
 } from './settings-validation';
 export type { ValidationErrors } from './settings-validation';
+export {
+  EventStatsPanel,
+  buildStatsMetrics,
+  formatCsvFilename,
+  triggerCsvDownload,
+} from './stats';
+export type {
+  ComputedStatsMetrics,
+  EventStatsPanelProps,
+  StatsStockMetric,
+} from './stats';

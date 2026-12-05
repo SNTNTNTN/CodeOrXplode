@@ -6,7 +6,7 @@ import {
   type DifficultyLevel,
   type LeaderboardEntry,
 } from '../admin';
-import jetbrainsLogo from '../spectator/assets/jetbrains.svg';
+import jetbrainsMonoWhite from '../spectator/assets/jetbrains-mono-white.svg';
 import { formatScoreSeconds } from './leaderboard-ranking';
 import './leaderboard.css';
 
@@ -87,37 +87,34 @@ export function LeaderboardView({
     <div className="leaderboard-shell">
       <div className="jb-spectrum-bar" />
 
-      <div className="leaderboard-container">
-        <header className="leaderboard-header">
-          <div className="leaderboard-brand">
-            <div className="jb-logo-badge">
-              <img src={jetbrainsLogo} alt="JetBrains" className="jb-brand-logo" />
-            </div>
-            <div>
-              <span className="leaderboard-eyebrow">CODE OR EXPLODE · OFFICIAL STANDINGS</span>
-              <h1>Solo Leaderboard</h1>
-              <span className="leaderboard-muted">
-                Defused rounds rank first · lower score wins (elapsed + 15.000 s per strike)
-              </span>
-            </div>
-          </div>
+      <header className="leaderboard-topbar">
+        <div className="leaderboard-brand">
+          <img src={jetbrainsMonoWhite} alt="JetBrains" className="leaderboard-logo" />
+          <span className="leaderboard-divider" aria-hidden="true" />
+          <h1>Solo Leaderboard</h1>
+        </div>
 
-          <div className="leaderboard-header-actions">
-            {adapter.isMock ? <span className="leaderboard-mock-badge">DEV MOCK DATA</span> : null}
-            <div className="leaderboard-filters" role="group" aria-label="Difficulty filter">
-              {DIFFICULTIES.map((level) => (
-                <button
-                  key={level}
-                  type="button"
-                  className={`leaderboard-filter ${difficulty === level ? 'leaderboard-filter-active' : ''}`}
-                  onClick={() => setDifficulty(level)}
-                >
-                  {level}
-                </button>
-              ))}
-            </div>
+        <div className="leaderboard-header-actions">
+          {adapter.isMock ? <span className="leaderboard-mock-badge">DEV MOCK DATA</span> : null}
+          <div className="leaderboard-filters" role="group" aria-label="Difficulty filter">
+            {DIFFICULTIES.map((level) => (
+              <button
+                key={level}
+                type="button"
+                className={`leaderboard-filter ${difficulty === level ? 'leaderboard-filter-active' : ''}`}
+                onClick={() => setDifficulty(level)}
+              >
+                {level}
+              </button>
+            ))}
           </div>
-        </header>
+        </div>
+      </header>
+
+      <main className="leaderboard-container">
+        <div className="leaderboard-rule-note">
+          Defused rounds rank first · lower score wins (elapsed time + 15.000 s per strike)
+        </div>
 
         {errorMessage ? (
           <section className="leaderboard-card">
@@ -135,14 +132,13 @@ export function LeaderboardView({
           </section>
         ) : (
           <>
-            <section className="leaderboard-podium" aria-label="Top podium standings">
-              {podiumEntries.map((entry, index) => {
+            <section className="leaderboard-podium" aria-label="Top standings summary">
+              {podiumEntries.map((entry) => {
                 const podiumTier = Math.min(entry.rank, 3);
                 return (
                   <article
                     key={entry.resultId}
                     className={`leaderboard-podium-card leaderboard-podium-rank-${podiumTier}`}
-                    style={{ animationDelay: `${index * 70}ms` }}
                   >
                     <div className="leaderboard-podium-top">
                       <span className="leaderboard-podium-rank">#{entry.rank}</span>
@@ -157,25 +153,18 @@ export function LeaderboardView({
                       </span>
                     </div>
 
-                    <h2 className="leaderboard-podium-player">{entry.playerName}</h2>
-                    <div className="leaderboard-podium-score">{formatScoreSeconds(entry.scoreMs)}</div>
+                    <div className="leaderboard-podium-main">
+                      <h2 className="leaderboard-podium-player">{entry.playerName}</h2>
+                      <div className="leaderboard-podium-score">{formatScoreSeconds(entry.scoreMs)}</div>
+                    </div>
 
-                    <dl className="leaderboard-podium-meta">
-                      <div>
-                        <dt>Elapsed</dt>
-                        <dd>{formatDurationMs(entry.elapsedMs)}</dd>
-                      </div>
-                      <div>
-                        <dt>Modules</dt>
-                        <dd>
-                          {entry.solvedModules}/{entry.totalModules}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Strikes</dt>
-                        <dd>{entry.strikes}</dd>
-                      </div>
-                    </dl>
+                    <div className="leaderboard-podium-meta">
+                      <span>{formatDurationMs(entry.elapsedMs)} elapsed</span>
+                      <span>
+                        {entry.solvedModules}/{entry.totalModules} modules
+                      </span>
+                      <span>{entry.strikes} strikes</span>
+                    </div>
                   </article>
                 );
               })}
@@ -232,7 +221,7 @@ export function LeaderboardView({
             </section>
           </>
         )}
-      </div>
+      </main>
     </div>
   );
 }
