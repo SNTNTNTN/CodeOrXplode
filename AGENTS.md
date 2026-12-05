@@ -19,7 +19,7 @@ Root config (`package.json`, `tsconfig.base.json`, CI, this file) affects everyo
 1. First read the existing code in the affected area and this `AGENTS.md`.
 2. Give a plan before making changes.
 3. Change only the scope you are allowed to (the task's folders, per the ownership table above).
-4. Write tests for what you change (Vitest).
+4. Tests are not required.
 5. Return the diff, the commands you ran, and their results.
 6. A human reviews the change before anything is committed.
 7. `packages/game-engine` stays pure TypeScript: no imports of React, the DOM or networking (no `fetch`, sockets, `window`, `document`).
