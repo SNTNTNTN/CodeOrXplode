@@ -10,7 +10,6 @@ import type { OfflineStorage } from './storage.js';
 
 export const OFFLINE_PAYLOAD_TAG = 'cxr';
 export const OFFLINE_PAYLOAD_VERSION = 1;
-export const MAX_QR_PAYLOAD_BYTES = 1_000;
 export const MAX_OFFLINE_PAYLOAD_CHARS = 12_000;
 export const OFFLINE_RESULTS_KEY = 'offlineResults';
 
@@ -33,7 +32,7 @@ export interface OfflineClaim {
   readonly scoreMs: number | null;
 }
 
-export type OfflineResultTransport = 'qr' | 'manual';
+export type OfflineResultTransport = 'sync' | 'manual';
 
 export interface OfflineResultExport {
   readonly sessionId: string;
@@ -135,7 +134,7 @@ export function createOfflineResultExport(
     sessionId: ticket.sessionId,
     payload,
     bytes,
-    transport: bytes <= MAX_QR_PAYLOAD_BYTES ? 'qr' : 'manual',
+    transport: 'sync',
     claim,
     createdAtMs,
   };

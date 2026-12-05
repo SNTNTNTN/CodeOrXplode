@@ -1,6 +1,10 @@
 import { THEME } from '@codeorxplode/ui';
 import { Link } from 'react-router';
-import { OfflineResultExportView, type OfflineResultExport } from '../../offline/index.js';
+import {
+  OfflineResultExportView,
+  type OfflineResultExport,
+  type OfflineResultSyncStatus,
+} from '../../offline/index.js';
 import { PLAYER_PATHS } from '../player-paths.js';
 import { formatRemainingTime, type GameRoundView, type RoundMode } from '../round/game-round.js';
 
@@ -13,11 +17,22 @@ export interface RoundResultProps {
   readonly view: GameRoundView;
   readonly mode: RoundMode;
   readonly offlineResult: OfflineResultExport | null;
+  readonly offlineSyncStatus?: OfflineResultSyncStatus;
+  readonly offlineSyncError?: string | null;
+  readonly onRetryOfflineSync?: () => void;
   readonly resultError: string | null;
   readonly onPlayAgain: () => void;
 }
 
-function ResultRecording({ mode, view, offlineResult, resultError }: Omit<RoundResultProps, 'onPlayAgain'>) {
+function ResultRecording({
+  mode,
+  view,
+  offlineResult,
+  offlineSyncStatus = 'pending',
+  offlineSyncError = null,
+  onRetryOfflineSync,
+  resultError,
+}: Omit<RoundResultProps, 'onPlayAgain'>) {
   if (mode === 'practice') {
     return <p style={{ margin: 0, color: THEME.textMuted }}>Practice round. This result is not recorded.</p>;
   }
@@ -29,22 +44,45 @@ function ResultRecording({ mode, view, offlineResult, resultError }: Omit<RoundR
     );
   }
   if (resultError) {
-    return <p role="alert" style={{ margin: 0, color: THEME.danger }}>The offline result could not be exported: {resultError}</p>;
+    return <p role="alert" style={{ margin: 0, color: THEME.danger }}>The offline result could not be saved: {resultError}</p>;
+  }
+  if (offlineSyncStatus === 'uploaded') {
+    return (
+      <p style={{ margin: 0, color: THEME.success, fontWeight: 600 }}>
+        Result uploaded — waiting for booth staff approval.
+      </p>
+    );
   }
   if (!offlineResult) {
-    return <p style={{ margin: 0, color: THEME.textMuted }}>Preparing the offline result…</p>;
+    return <p style={{ margin: 0, color: THEME.textMuted }}>Saving the offline result…</p>;
   }
   return (
     <>
       <p className="cox-offline-pending" style={{ margin: 0, color: THEME.warning, fontWeight: 600 }}>
-        Waiting for import at the booth and staff approval.
+        {offlineSyncStatus === 'syncing'
+          ? 'Syncing offline result to the booth server…'
+          : 'Waiting for connection to upload result automatically.'}
       </p>
-      <OfflineResultExportView result={offlineResult} />
+      <OfflineResultExportView
+        result={offlineResult}
+        syncStatus={offlineSyncStatus}
+        syncError={offlineSyncError}
+        onRetrySync={onRetryOfflineSync}
+      />
     </>
   );
 }
 
-export function RoundResult({ view, mode, offlineResult, resultError, onPlayAgain }: RoundResultProps) {
+export function RoundResult({
+  view,
+  mode,
+  offlineResult,
+  offlineSyncStatus,
+  offlineSyncError,
+  onRetryOfflineSync,
+  resultError,
+  onPlayAgain,
+}: RoundResultProps) {
   const solved = view.status === 'solved';
   const failureMessage = view.reason === 'expired' || view.reason === 'max-strikes' ? FAILURE_MESSAGES[view.reason] : null;
 
@@ -71,7 +109,15 @@ export function RoundResult({ view, mode, offlineResult, resultError, onPlayAgai
         Solved {view.solvedCount}/{view.totalCount} · Strikes {view.strikes}
         {solved && view.scoreMs !== null ? ` · Score ${formatRemainingTime(view.scoreMs)}` : ''}
       </p>
-      <ResultRecording mode={mode} view={view} offlineResult={offlineResult} resultError={resultError} />
+      <ResultRecording
+        mode={mode}
+        view={view}
+        offlineResult={offlineResult}
+        offlineSyncStatus={offlineSyncStatus}
+        offlineSyncError={offlineSyncError}
+        onRetryOfflineSync={onRetryOfflineSync}
+        resultError={resultError}
+      />
       <Link to={PLAYER_PATHS.setup} onClick={onPlayAgain} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontWeight: 600 }}>
         Play again
       </Link>
