@@ -1,7 +1,7 @@
 import { createPrng, createRound, deriveModuleSeed, ENGINE_VERSION, type EngineAction, type EngineModuleInstance, type RoundSettings, type RoundState } from '../../src/index.js';
 import { createRoundReducer } from '../../src/round.js';
 import { generatePool, type PoolPublicState } from './generator.js';
-import { MIN_SHOT_MS, STEPS_PER_SECOND } from './physics.js';
+import { MIN_SHOT_MS, STEPS_PER_SECOND, type PocketEvent } from './physics.js';
 import { PRODUCT_POOL_ID, type Ball } from './table.js';
 import { evaluatePoolShot, isPoolShot } from './validation.js';
 
@@ -15,6 +15,8 @@ export type ShotSummary = {
   readonly solved: boolean;
   readonly strike: boolean;
   readonly durationMs: number;
+  readonly steps: number;
+  readonly pocketed: readonly PocketEvent[];
 };
 type ActiveShot = {
   readonly playback: ShotPlayback;
@@ -78,7 +80,7 @@ export function createProductPoolRound(seed: string, sessionId: string, version 
       activeShot: {
         playback: { startedAt: now, durationMs, frames },
         nextRound,
-        summary: { solved: publicState.solved, strike, durationMs },
+        summary: { solved: publicState.solved, strike, durationMs, steps: simulation.steps, pocketed: simulation.pocketed },
       },
     };
   }

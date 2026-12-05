@@ -23,4 +23,4 @@ Start Vite with `npm run dev -w @codeorxplode/web -- --host 127.0.0.1` after bui
 
 G02's `validateAttempt` receives the payload alone. Without the local guard, a well-formed shot for a different function type is treated as a miss. A shared production action handler needs a state-aware admissibility check before enabling this module.
 
-`getFunctionShooterManual(difficulty)` returns a G03-compatible public entry covering all five formulas. The engine package's current export map and build entry points exclude this module folder. Production registration, a public package export, and the shared manual catalog require coordination with Engine, Frontend and Backend owners.
+`getFunctionShooterManual(difficulty)` returns a G03-compatible public entry covering all five formulas. The engine build compiles this folder, and `@codeorxplode/game-engine/replay` replays it. Production registration, a public package export, and the shared manual catalog require coordination with Engine, Frontend and Backend owners.
