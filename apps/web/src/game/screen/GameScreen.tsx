@@ -105,6 +105,7 @@ export function GameScreen({
               pending={pendingModuleIds.includes(placement.moduleId)}
               disabled={view.status !== 'playing'}
               hidden={placement.instanceId !== openPlacement?.instanceId}
+              remainingMs={view.remainingMs}
               onAction={(payload) => sendAction(placement.moduleId, payload)}
               onBack={() => setOpenInstanceId(null)}
             />
