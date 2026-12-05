@@ -59,7 +59,7 @@ describe('createMockBoothAdapter', () => {
     const closedFirst = eventsAfterClose.find((item) => item.eventId === first.eventId);
     expect(closedFirst?.status).toBe('closed');
     expect((await adapter.getSettings()).eventId).toBe(second.eventId);
-    expect((await adapter.getLeaderboard({ eventId: first.eventId, difficulty: 'normal' })).length).toBe(2);
+    expect((await adapter.getLeaderboard({ eventId: first.eventId, difficulty: 'normal' })).length).toBe(4);
   });
 
   it('marks itself as mock and keeps module types open-ended', async () => {
@@ -94,13 +94,13 @@ describe('createMockBoothAdapter', () => {
   it('keeps session, spectator, and event resets distinct without deleting results', async () => {
     const adapter = createMockBoothAdapter({ nowMs: () => 1_800_000_000_000 });
     const initialLeaderboard = await adapter.getLeaderboard({ difficulty: 'normal' });
-    expect(initialLeaderboard.length).toBe(2);
+    expect(initialLeaderboard.length).toBe(4);
 
     const beforeReset = await adapter.getSpectatorSnapshot();
     expect(beforeReset.featuredSession).not.toBeNull();
 
     await adapter.resetSession(beforeReset.featuredSession!.sessionId);
-    expect((await adapter.getLeaderboard({ difficulty: 'normal' })).length).toBe(2);
+    expect((await adapter.getLeaderboard({ difficulty: 'normal' })).length).toBe(4);
 
     await adapter.startRound('Margaret');
     await adapter.resetSpectator();
@@ -110,18 +110,17 @@ describe('createMockBoothAdapter', () => {
     const newSettings = await adapter.resetEvent('Day 2 Event');
     expect(newSettings.eventId).not.toBe(oldSettings.eventId);
     expect(newSettings.eventName).toBe('Day 2 Event');
-    expect((await adapter.getLeaderboard({ eventId: oldSettings.eventId, difficulty: 'normal' })).length).toBe(2);
+    expect((await adapter.getLeaderboard({ eventId: oldSettings.eventId, difficulty: 'normal' })).length).toBe(4);
   });
 
-  it('sorts leaderboard deterministically on tied scores and excludes failed rounds', async () => {
+  it('ranks defused rounds first with shared tie ranks and places exploded rounds after', async () => {
     const adapter = createMockBoothAdapter();
     const rows = await adapter.getLeaderboard({ difficulty: 'normal' });
 
-    expect(rows.map((row) => row.playerName)).toEqual(['Linus', 'Grace']);
-    expect(rows[0]?.rank).toBe(1);
-    expect(rows[1]?.rank).toBe(2);
-    expect(rows[0]?.scoreMs).toBe(rows[1]?.scoreMs);
-    expect(rows[0]!.strikes).toBeLessThan(rows[1]!.strikes);
+    expect(rows.map((row) => row.playerName)).toEqual(['Linus', 'Grace', 'Margaret', 'Linus']);
+    expect(rows.map((row) => row.rank)).toEqual([1, 1, 3, 4]);
+    expect(rows[0]?.outcome).toBe('solved');
+    expect(rows[3]?.outcome).toBe('failed');
   });
 
   it('updates reward policy quotas and blocks claims when window quota is exhausted', async () => {
@@ -204,14 +203,14 @@ describe('createMockBoothAdapter', () => {
   it('computes event statistics and exports CSV rows', async () => {
     const adapter = createMockBoothAdapter();
     const stats = await adapter.getEventStats();
-    expect(stats.totalRounds).toBe(3);
-    expect(stats.solvedRounds).toBe(2);
+    expect(stats.totalRounds).toBe(4);
+    expect(stats.solvedRounds).toBe(3);
     expect(stats.failedRounds).toBe(1);
     expect(stats.repeatPlays).toBe(1);
 
     const csv = await adapter.exportStatsCsv();
     const lines = csv.split('\n');
     expect(lines[0]).toContain('sessionId,eventId,playerName');
-    expect(lines.length).toBe(4);
+    expect(lines.length).toBe(5);
   });
 });

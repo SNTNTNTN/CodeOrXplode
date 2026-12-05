@@ -22,6 +22,7 @@ import {
   type SpectatorSessionSummary,
   type SpectatorSnapshot,
 } from './booth-contract';
+import { rankLeaderboardEntries } from '../leaderboard/leaderboard-ranking';
 import { calculateRewardWindowStatus } from './rewards/reward-quota';
 import {
   validateEventSettings,
@@ -38,6 +39,8 @@ interface StoredResult {
   readonly mode: 'solo';
   readonly difficulty: DifficultyLevel;
   readonly outcome: 'solved' | 'failed';
+  readonly solvedModules: number;
+  readonly totalModules: number;
   readonly elapsedMs: number;
   readonly strikes: number;
   readonly penaltyMs: number;
@@ -111,19 +114,6 @@ function createDefaultRewardConfigs(): StoredRewardItemConfig[] {
       enabled: true,
     },
   ];
-}
-
-function compareResults(a: StoredResult, b: StoredResult): number {
-  if (a.scoreMs !== b.scoreMs) {
-    return a.scoreMs - b.scoreMs;
-  }
-  if (a.strikes !== b.strikes) {
-    return a.strikes - b.strikes;
-  }
-  if (a.completedAtMs !== b.completedAtMs) {
-    return a.completedAtMs - b.completedAtMs;
-  }
-  return a.sessionId.localeCompare(b.sessionId);
 }
 
 function parseOfflinePayload(rawPayload: string, fallbackEventId: string): {
@@ -284,9 +274,17 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       sessionId: 'sess-103',
       instanceId: 'mod-1',
       moduleType: 'function-shooter',
-      summary: 'Ada solved Function Shooter',
+      summary: 'Ada hit the JetBrains target on Function Shooter (0.5x + 1)',
       outcome: 'solved',
-      timestampMs: nowMs() - 28_000,
+      timestampMs: nowMs() - 12_000,
+      publicShot: {
+        moduleType: 'function-shooter',
+        functionType: 'linear',
+        params: { k: 0.5, n: 1 },
+        targetX: 8,
+        targetY: 5,
+        hit: true,
+      },
     },
     {
       eventId: 'mevt-2',
@@ -295,7 +293,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       moduleType: 'product-pool',
       summary: 'Ada missed a shot on Product Pool',
       outcome: 'miss',
-      timestampMs: nowMs() - 15_000,
+      timestampMs: nowMs() - 24_000,
     },
   ];
 
@@ -309,6 +307,8 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       mode: 'solo',
       difficulty: 'normal',
       outcome: 'solved',
+      solvedModules: 4,
+      totalModules: 4,
       elapsedMs: 92_400,
       strikes: 0,
       penaltyMs: 0,
@@ -325,12 +325,32 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       mode: 'solo',
       difficulty: 'normal',
       outcome: 'solved',
+      solvedModules: 4,
+      totalModules: 4,
       elapsedMs: 77_400,
       strikes: 1,
       penaltyMs: DEFAULT_STRIKE_PENALTY_MS,
       scoreMs: 92_400,
       source: 'online',
       completedAtMs: INITIAL_BASE_TIME_MS + 20_000,
+    },
+    {
+      resultId: 'res-104',
+      sessionId: 'sess-104',
+      eventId: initialEventId,
+      participantId: 'part-margaret',
+      playerName: 'Margaret',
+      mode: 'solo',
+      difficulty: 'normal',
+      outcome: 'solved',
+      solvedModules: 4,
+      totalModules: 4,
+      elapsedMs: 99_200,
+      strikes: 1,
+      penaltyMs: DEFAULT_STRIKE_PENALTY_MS,
+      scoreMs: 114_200,
+      source: 'online',
+      completedAtMs: INITIAL_BASE_TIME_MS + 25_000,
     },
     {
       resultId: 'res-100',
@@ -341,6 +361,8 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       mode: 'solo',
       difficulty: 'normal',
       outcome: 'failed',
+      solvedModules: 2,
+      totalModules: 4,
       elapsedMs: 180_000,
       strikes: 3,
       penaltyMs: 45_000,
@@ -434,32 +456,33 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
 
   function buildLeaderboard(query: LeaderboardQuery = {}): LeaderboardEntry[] {
     const targetEventId = query.eventId ?? currentEventId;
-    const eligible = results
+    const projected: LeaderboardEntry[] = results
       .filter(
         (row) =>
           row.eventId === targetEventId &&
-          row.outcome === 'solved' &&
           (query.difficulty === undefined || row.difficulty === query.difficulty),
       )
-      .sort(compareResults);
+      .map((row) => ({
+        resultId: row.resultId,
+        sessionId: row.sessionId,
+        eventId: row.eventId,
+        playerName: row.playerName,
+        mode: row.mode,
+        difficulty: row.difficulty,
+        outcome: row.outcome,
+        solvedModules: row.solvedModules,
+        totalModules: row.totalModules,
+        elapsedMs: row.elapsedMs,
+        strikes: row.strikes,
+        penaltyMs: row.penaltyMs,
+        scoreMs: row.scoreMs,
+        source: row.source,
+        completedAtMs: row.completedAtMs,
+        rank: 0,
+      }));
 
-    const limited = query.limit !== undefined ? eligible.slice(0, query.limit) : eligible;
-
-    return limited.map((row, index) => ({
-      resultId: row.resultId,
-      sessionId: row.sessionId,
-      eventId: row.eventId,
-      playerName: row.playerName,
-      mode: row.mode,
-      difficulty: row.difficulty,
-      elapsedMs: row.elapsedMs,
-      strikes: row.strikes,
-      penaltyMs: row.penaltyMs,
-      scoreMs: row.scoreMs,
-      source: row.source,
-      completedAtMs: row.completedAtMs,
-      rank: index + 1,
-    }));
+    const ranked = rankLeaderboardEntries(projected);
+    return query.limit !== undefined ? ranked.slice(0, query.limit) : ranked;
   }
 
   function buildSpectatorSnapshot(requestedSessionId?: string): SpectatorSnapshot {
@@ -471,8 +494,9 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       eventSessions[0] ??
       null;
     const currentTop =
-      buildLeaderboard({ eventId: current.summary.eventId, difficulty: current.settings.difficulty, limit: 1 })[0] ??
-      null;
+      buildLeaderboard({ eventId: current.summary.eventId, difficulty: current.settings.difficulty }).find(
+        (entry) => entry.outcome === 'solved',
+      ) ?? null;
 
     return {
       eventId: current.summary.eventId,
@@ -966,6 +990,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       offlineImports = offlineImports.map((entry) => (entry.importId === importId ? updated : entry));
 
       if (!results.some((row) => row.sessionId === target.sessionId)) {
+        const expectedModules = DEFAULT_MODULE_COUNT_BY_DIFFICULTY[target.difficulty];
         results.push({
           resultId: `res-${target.sessionId}`,
           sessionId: target.sessionId,
@@ -975,6 +1000,8 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
           mode: target.mode,
           difficulty: target.difficulty,
           outcome: 'solved',
+          solvedModules: expectedModules,
+          totalModules: expectedModules,
           elapsedMs: target.claimedElapsedMs,
           strikes: target.claimedStrikes,
           penaltyMs: target.claimedStrikes * current.settings.strikePenaltyMs,

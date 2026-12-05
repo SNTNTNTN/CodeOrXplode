@@ -8,6 +8,7 @@ describe('AdminView', () => {
   it('renders the admin login gate when locked', () => {
     const html = renderToStaticMarkup(<AdminView adapter={createMockBoothAdapter()} />);
     expect(html).toContain('Booth Admin Sign In');
+    expect(html).toContain('alt="JetBrains"');
     expect(html).toContain('DEV MOCK DATA');
     expect(html).toContain('Admin Password');
   });
@@ -17,6 +18,7 @@ describe('AdminView', () => {
       <AdminView adapter={createMockBoothAdapter()} initialAuthenticated />,
     );
     expect(html).toContain('Booth Admin');
+    expect(html).toContain('alt="JetBrains"');
     expect(html).toContain('DEV MOCK DATA');
     expect(html).toContain('Sign Out');
     expect(html).toContain('Settings &amp; Rounds');

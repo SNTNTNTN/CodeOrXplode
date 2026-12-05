@@ -1,2 +1,21 @@
+export { AnimatedBombVisual } from './AnimatedBombVisual';
+export type { AnimatedBombVisualProps } from './AnimatedBombVisual';
+export { JoinQrCode } from './JoinQrCode';
+export type { JoinQrCodeProps } from './JoinQrCode';
+export { PublicModuleActivity } from './PublicModuleActivity';
+export type { PublicModuleActivityProps } from './PublicModuleActivity';
 export { SpectatorView } from './SpectatorView';
 export type { SpectatorViewProps } from './SpectatorView';
+export {
+  fetchLiveSpectatorSnapshot,
+  mapServerSessionToSummary,
+  pollLiveSpectator,
+} from './live-spectator-adapter';
+export { buildQrMatrix } from './qr-matrix';
+export {
+  DEFAULT_STALE_THRESHOLD_MS,
+  computeRemainingMs,
+  computeServerOffsetMs,
+  formatSpectatorTimer,
+  isSnapshotStale,
+} from './spectator-clock';

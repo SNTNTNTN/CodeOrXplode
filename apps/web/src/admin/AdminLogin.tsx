@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import jetbrainsMonoWhite from '../spectator/assets/jetbrains-mono-white.svg';
 import type { AdminLoginResult } from './booth-contract';
 
 export interface AdminLoginProps {
@@ -37,11 +38,16 @@ export function AdminLogin({ isMock, mockPasswordHint, onLogin }: AdminLoginProp
 
   return (
     <div className="booth-shell">
-      <div className="booth-login-card">
-        <div className="booth-section-header">
-          <h1>Booth Admin Sign In</h1>
-          {isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
-        </div>
+      <div className="jb-spectrum-bar" />
+      <div className="booth-content">
+        <div className="booth-login-card">
+          <div className="booth-login-brand">
+            <img src={jetbrainsMonoWhite} alt="JetBrains" className="jb-brand-logo-compact" />
+          </div>
+          <div className="booth-section-header">
+            <h1>Booth Admin Sign In</h1>
+            {isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
+          </div>
         <p className="booth-muted">
           Sign in with the booth operator password to manage events, rounds, and rewards.
         </p>
@@ -75,6 +81,7 @@ export function AdminLogin({ isMock, mockPasswordHint, onLogin }: AdminLoginProp
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,52 @@
+:root {
+  --jb-black: #000000;
+  --jb-dark: #19191c;
+  --jb-surface: #25262b;
+  --jb-surface-raised: #2f3138;
+  --jb-border: #383a42;
+  --jb-text: #ffffff;
+  --jb-text-muted: #b3b4bc;
+  --jb-magenta: #e600ff;
+  --jb-red: #ff021d;
+  --jb-orange: #ff9419;
+  --jb-purple: #6b57ff;
+  --jb-blue: #087cfa;
+  --jb-green: #21d789;
+  --jb-gold: #fdb60d;
+  --jb-gradient: linear-gradient(90deg, #e600ff 0%, #ff021d 52%, #ff9419 100%);
+  --jb-font-display: "JetBrains Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --jb-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.jb-spectrum-bar {
+  height: 4px;
+  width: 100%;
+  background: var(--jb-gradient);
+}
+
+.jb-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.jb-brand-logo {
+  height: 2.35rem;
+  width: auto;
+  display: block;
+}
+
+.jb-brand-logo-compact {
+  height: 1.75rem;
+  width: auto;
+  display: block;
+}
+
+.jb-logo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.75rem;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
