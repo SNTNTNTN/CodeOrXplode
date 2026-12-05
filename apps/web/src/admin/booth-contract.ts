@@ -78,7 +78,17 @@ export interface RewardItem {
   readonly currentWindowRemaining: number;
   readonly availability: RewardAvailability;
   readonly thresholdDescription: string;
+  readonly maxScoreMs?: number | null;
   readonly enabled: boolean;
+}
+
+export interface NewRewardInput {
+  readonly name: string;
+  readonly tier: string;
+  readonly initialStock: number;
+  readonly thresholdDescription: string;
+  readonly maxScoreMs?: number | null;
+  readonly enabled?: boolean;
 }
 
 export interface RewardWindowConfig {
@@ -258,6 +268,7 @@ export interface BoothAdapter {
   resetEvent(newEventName?: string): Promise<DraftEventSettings>;
   selectFeaturedSession(sessionId: string | null): Promise<void>;
   getRewardInventory(): Promise<RewardInventorySummary>;
+  createReward(input: NewRewardInput): Promise<RewardItem>;
   updateRewardConfig(update: RewardPolicyUpdate): Promise<RewardInventorySummary>;
   getRewardClaims(): Promise<readonly RewardClaim[]>;
   confirmRewardClaim(claimId: string): Promise<RewardClaim>;

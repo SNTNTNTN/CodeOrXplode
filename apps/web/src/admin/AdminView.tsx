@@ -10,6 +10,7 @@ import type {
   EventStats,
   EventSummary,
   ModuleCatalogEntry,
+  NewRewardInput,
   OfflineResultImport,
   RewardClaim,
   RewardInventorySummary,
@@ -49,6 +50,17 @@ export function AdminView({
   const [busyClaimId, setBusyClaimId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const syncAuthStateOnError = useCallback(async () => {
+    try {
+      const nextAuth = await adapter.getAuthState();
+      if (!nextAuth.authenticated) {
+        setAuthState(nextAuth);
+      }
+    } catch {
+      return;
+    }
+  }, [adapter]);
+
   const loadAll = useCallback(async () => {
     try {
       setErrorMessage(null);
@@ -80,9 +92,10 @@ export function AdminView({
       setOfflineResults(nextOffline);
       setStats(nextStats);
     } catch (error) {
+      await syncAuthStateOnError();
       setErrorMessage(error instanceof Error ? error.message : 'Failed to load booth data');
     }
-  }, [adapter]);
+  }, [adapter, syncAuthStateOnError]);
 
   useEffect(() => {
     let active = true;
@@ -131,6 +144,7 @@ export function AdminView({
       await action();
       await loadAll();
     } catch (error) {
+      await syncAuthStateOnError();
       setErrorMessage(error instanceof Error ? error.message : fallbackError);
     }
   }
@@ -173,6 +187,17 @@ export function AdminView({
     await runAction(() => adapter.closeEvent(eventId), 'Failed to close event');
   }
 
+  async function handleCreateReward(input: NewRewardInput) {
+    try {
+      setErrorMessage(null);
+      await adapter.createReward(input);
+      await loadAll();
+    } catch (error) {
+      await syncAuthStateOnError();
+      throw error;
+    }
+  }
+
   async function handleUpdateRewardPolicy(update: RewardPolicyUpdate) {
     await runAction(() => adapter.updateRewardConfig(update), 'Failed to update reward policy');
   }
@@ -184,6 +209,7 @@ export function AdminView({
       await adapter.confirmRewardClaim(claimId);
       await loadAll();
     } catch (error) {
+      await syncAuthStateOnError();
       setErrorMessage(error instanceof Error ? error.message : 'Failed to confirm claim');
     } finally {
       setBusyClaimId(null);
@@ -244,7 +270,7 @@ export function AdminView({
           {adapter.isMock ? (
             <span className="booth-mock-banner">DEV MOCK DATA</span>
           ) : (
-            <span className="booth-live-banner">LIVE API · LOCAL SETTINGS</span>
+            <span className="booth-live-banner">LIVE API</span>
           )}
           <button type="button" className="booth-btn" onClick={() => void handleLogout()}>
             Sign Out
@@ -315,6 +341,7 @@ export function AdminView({
             inventory={inventory}
             claims={claims}
             busyClaimId={busyClaimId}
+            onCreateReward={handleCreateReward}
             onUpdatePolicy={handleUpdateRewardPolicy}
             onConfirmClaim={(claimId) => void handleConfirmClaim(claimId)}
           />

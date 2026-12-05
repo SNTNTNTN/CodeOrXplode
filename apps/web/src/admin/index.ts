@@ -27,6 +27,7 @@ export type {
   LeaderboardQuery,
   ModuleCatalogEntry,
   ModuleType,
+  NewRewardInput,
   OfflineResultImport,
   OfflineResultStatus,
   PublicFunctionShooterShot,
