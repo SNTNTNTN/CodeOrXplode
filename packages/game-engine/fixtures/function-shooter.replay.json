@@ -1,0 +1,269 @@
+{
+  "cases": [
+    "a shot 0.0015 outside the 0.5 hit tolerance is a miss and adds one strike",
+    "a parameter serialized from NaN as null is rejected",
+    "a parameter above its slider range is rejected",
+    "a parameter off the slider grid is rejected",
+    "an unknown function type is rejected",
+    "a valid shot for a different function type than the puzzle is rejected",
+    "a repeated actionId is rejected",
+    "a stale revision is rejected",
+    "a shot exactly 0.5 from the target hits and solves the round",
+    "an action after the round ended is rejected"
+  ],
+  "replay": {
+    "format": "codeorxplode.engine-replay",
+    "formatVersion": 1,
+    "engineVersion": "1.0.0",
+    "sessionId": "g07-function-shooter",
+    "seed": "g07-fs-5",
+    "moduleId": "function-shooter",
+    "settings": {
+      "durationMs": 120000,
+      "maxStrikes": 3,
+      "strikePenaltyMs": 10000,
+      "mode": "solo",
+      "difficulty": "easy"
+    },
+    "startedAt": 1765000000000,
+    "endAtMs": null,
+    "actions": [
+      {
+        "actionId": "near-miss",
+        "moduleId": "function-shooter",
+        "revision": 0,
+        "atMs": 3000,
+        "payload": {
+          "type": "cosine",
+          "params": {
+            "a": -3.5,
+            "b": 1.5,
+            "c": 9
+          }
+        }
+      },
+      {
+        "actionId": "nan-param",
+        "moduleId": "function-shooter",
+        "revision": 1,
+        "atMs": 4000,
+        "payload": {
+          "type": "cosine",
+          "params": {
+            "a": -2,
+            "b": 0.5,
+            "c": null
+          }
+        }
+      },
+      {
+        "actionId": "out-of-range",
+        "moduleId": "function-shooter",
+        "revision": 1,
+        "atMs": 5000,
+        "payload": {
+          "type": "cosine",
+          "params": {
+            "a": -2,
+            "b": 0.5,
+            "c": 10.5
+          }
+        }
+      },
+      {
+        "actionId": "off-grid",
+        "moduleId": "function-shooter",
+        "revision": 1,
+        "atMs": 5500,
+        "payload": {
+          "type": "cosine",
+          "params": {
+            "a": -2,
+            "b": 0.5,
+            "c": 7.3
+          }
+        }
+      },
+      {
+        "actionId": "unknown-type",
+        "moduleId": "function-shooter",
+        "revision": 1,
+        "atMs": 6000,
+        "payload": {
+          "type": "tangent",
+          "params": {
+            "a": -2,
+            "b": 0.5,
+            "c": 7.5
+          }
+        }
+      },
+      {
+        "actionId": "other-type",
+        "moduleId": "function-shooter",
+        "revision": 1,
+        "atMs": 6500,
+        "payload": {
+          "type": "linear",
+          "params": {
+            "k": 0,
+            "n": 9.5
+          }
+        }
+      },
+      {
+        "actionId": "near-miss",
+        "moduleId": "function-shooter",
+        "revision": 1,
+        "atMs": 7000,
+        "payload": {
+          "type": "cosine",
+          "params": {
+            "a": -2,
+            "b": 0.5,
+            "c": 7.5
+          }
+        }
+      },
+      {
+        "actionId": "stale",
+        "moduleId": "function-shooter",
+        "revision": 0,
+        "atMs": 8000,
+        "payload": {
+          "type": "cosine",
+          "params": {
+            "a": -2,
+            "b": 0.5,
+            "c": 7.5
+          }
+        }
+      },
+      {
+        "actionId": "boundary-hit",
+        "moduleId": "function-shooter",
+        "revision": 1,
+        "atMs": 9000,
+        "payload": {
+          "type": "cosine",
+          "params": {
+            "a": -2,
+            "b": 0.5,
+            "c": 7.5
+          }
+        }
+      },
+      {
+        "actionId": "after-end",
+        "moduleId": "function-shooter",
+        "revision": 2,
+        "atMs": 10000,
+        "payload": {
+          "type": "cosine",
+          "params": {
+            "a": -2,
+            "b": 0.5,
+            "c": 8
+          }
+        }
+      }
+    ]
+  },
+  "expected": {
+    "engineVersion": "1.0.0",
+    "moduleId": "function-shooter",
+    "status": "solved",
+    "reason": "completed",
+    "strikes": 1,
+    "revision": 2,
+    "scoreMs": 19000,
+    "endedAtMs": 9000,
+    "snapshot": {
+      "sessionId": "g07-function-shooter",
+      "engineVersion": "1.0.0",
+      "revision": 2,
+      "modules": [
+        {
+          "moduleId": "function-shooter",
+          "seed": "[\"1.0.0\",\"g07-fs-5\",\"function-shooter\"]",
+          "publicState": {
+            "type": "cosine",
+            "targetX": 5.5,
+            "targetY": 9.848604757264926,
+            "solved": true
+          },
+          "solution": {
+            "type": "cosine",
+            "params": {
+              "a": -2,
+              "b": 0.5,
+              "c": 8
+            }
+          }
+        }
+      ]
+    },
+    "actions": [
+      {
+        "actionId": "near-miss",
+        "accepted": true,
+        "strike": true,
+        "solved": false
+      },
+      {
+        "actionId": "nan-param",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "out-of-range",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "off-grid",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "unknown-type",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "other-type",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "near-miss",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "stale",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      },
+      {
+        "actionId": "boundary-hit",
+        "accepted": true,
+        "strike": false,
+        "solved": true
+      },
+      {
+        "actionId": "after-end",
+        "accepted": false,
+        "strike": false,
+        "solved": false
+      }
+    ]
+  }
+}

@@ -1,3 +1,5 @@
+import { cos, sin } from '../../src/deterministic-math.js';
+
 export const FUNCTION_SHOOTER_ID = 'function-shooter';
 export const HIT_TOLERANCE = 0.5;
 export const MAX_GENERATION_ATTEMPTS = 24;
@@ -48,9 +50,9 @@ export function evaluateFunction({ type, params }: Shot, x: number): number {
   const value = (name: string) => params[name]!;
   switch (type) {
     case 'linear': return value('k') * x + value('n');
-    case 'quadratic': return value('a') * (x - value('p')) ** 2 + value('q');
-    case 'sine': return value('a') * Math.sin(value('b') * x) + value('c');
-    case 'cosine': return value('a') * Math.cos(value('b') * x) + value('c');
+    case 'quadratic': return value('a') * ((x - value('p')) * (x - value('p'))) + value('q');
+    case 'sine': return value('a') * sin(value('b') * x) + value('c');
+    case 'cosine': return value('a') * cos(value('b') * x) + value('c');
     case 'absolute': return value('a') * Math.abs(x - value('p')) + value('q');
   }
 }

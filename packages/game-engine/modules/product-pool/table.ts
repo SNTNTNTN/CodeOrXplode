@@ -1,3 +1,4 @@
+import { cos, hypot, sin } from '../../src/deterministic-math.js';
 import type { ProductCode } from './questions.js';
 
 export type Point = { readonly x: number; readonly y: number };
@@ -19,11 +20,11 @@ export const POCKETS: readonly Point[] = [
 ];
 
 export function directionOf(angle: number): Point {
-  return { x: Math.cos(angle), y: Math.sin(angle) };
+  return { x: cos(angle), y: sin(angle) };
 }
 
 export function distance(a: Point, b: Point): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
+  return hypot(a.x - b.x, a.y - b.y);
 }
 
 export function compareIds(a: BallId, b: BallId): number {
