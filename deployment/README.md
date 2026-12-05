@@ -19,6 +19,8 @@ To restart without rebuilding, run `npm run start -w @codeorxplode/server`. Duri
 | `HOST` | `0.0.0.0` | Interface to bind; `0.0.0.0` makes the server reachable from the LAN |
 | `DB_PATH` | `apps/server/data/codeorxplode.db` | SQLite file; the folder is created if missing and is git-ignored |
 | `TLS_CERT`, `TLS_KEY` | unset | Paths to a PEM certificate and key; when both are set the server uses HTTPS |
+| `ADMIN_PASSWORD` | unset | Password for `POST /api/admin/login`; admin login is disabled while it is unset |
+| `ADMIN_SECRET` | random per start | Key that signs admin tokens; set it so admin logins survive a server restart |
 
 ## Database
 

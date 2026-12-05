@@ -1,0 +1,48 @@
+# Sessions API and real-time events
+
+The server owns every round. It generates the modules, validates each action through the game engine, enforces the deadline and computes the score. The client only sends intents and renders what comes back. The code lives in `apps/server/src/sessions` (the round logic), `src/api` (REST) and `src/sockets` (Socket.IO).
+
+Only Solo rounds exist for now. Sessions are not linked to an event yet; that is left to B05.
+
+## Playing a round
+
+Create a session with `POST /api/sessions` and a body of `{ nickname, participantId?, difficulty? }`, where difficulty is `easy`, `medium` or `hard` and defaults to `easy`. The response holds `sessionId`, `playerToken` and the `session` view. Keep the token on the device: every player call sends it as `Authorization: Bearer <playerToken>`. The server stores only a hash of it.
+
+`POST /api/sessions/:id/start` starts the countdown. Calling it again is harmless. `GET /api/sessions/:id` returns the current view, which is what a client should fetch after reloading.
+
+Send a move with `POST /api/sessions/:id/actions` and `{ actionId, moduleId, revision, payload }`. Generate a fresh `actionId` per move and reuse it when retrying, because a repeated `actionId` never changes the state. `revision` must equal the session's current `revision`. The response is `{ accepted, rejectionReason?, session, events }`. A wrong answer is still accepted and counts as a strike. The rejection reasons are `DUPLICATE_ACTION`, `STALE_REVISION`, `INVALID_ACTION`, `MODULE_NOT_FOUND`, `MODULE_ALREADY_SOLVED`, `ROUND_NOT_ACTIVE` and `TIME_EXPIRED`. An action that arrives at or after the deadline is rejected with `TIME_EXPIRED`, and the same response already carries the finished session and a `game:finished` event.
+
+The session view has `status` (`waiting`, `playing`, `solved`, `failed` or `abandoned`), `revision`, `strikes`, `maxStrikes`, `solvedModuleIds`, the `modules` with their placement and public state, and the timing fields `serverTimeMs`, `startedAtMs`, `deadlineAtMs` and `endedAtMs` in Unix milliseconds. Once a round ends, `scoreMs` and `reason` (`completed`, `expired`, `max-strikes` or `abandoned`) are set. Seeds and solutions never leave the server.
+
+Until more modules are registered in the engine, every round is a one-module `test-module` round, whatever the difficulty.
+
+When a round ends, the server writes a row to `results` with the outcome, score, time, strikes, solved module count and difficulty. A timer ends each round at its deadline even if nobody calls the server, and after a restart the server picks up running rounds with their original deadline.
+
+## Spectator and admin
+
+`GET /api/spectator/sessions` lists waiting and playing rounds and `GET /api/spectator/sessions/:id` returns one. Both are public and read-only.
+
+`POST /api/admin/login` with `{ password }` returns `{ token, expiresAtMs }`. Tokens last two hours. After five wrong passwords from one address within 15 minutes, login answers `429`. `POST /api/admin/sessions/:id/reset` with the admin token marks a round as abandoned. Abandoned rounds don't produce a result.
+
+Request bodies and socket messages are limited to 16 KB.
+
+## Socket.IO
+
+Every event takes an acknowledgement callback that receives `{ ok: true, ... }` or `{ ok: false, error, message }`.
+
+| Client sends | Payload | Reply |
+|---|---|---|
+| `session:join` | `{ sessionId, token }` | `{ session }`; also used after a reconnect |
+| `session:start` | `{ sessionId }` | `{ session, events }` |
+| `module:action` | `{ sessionId, actionId, moduleId, revision, payload }` | same as the REST action response |
+| `spectator:join` | `{ sessionId }`, or nothing for all rounds | `{ session }` or `{ sessions }` |
+| `spectator:leave` | `{ sessionId }`, or nothing | `{}` |
+
+A socket must `session:join` with the player token before it can start or act. The server then pushes these events to the player and to spectators of that round, and to spectators who joined without a `sessionId`. Each event carries `sessionId`:
+
+- `game:snapshot` with `session` after every change
+- `game:started`
+- `module:action` with `moduleId` and `hit`
+- `module:solved` with `moduleId`
+- `game:strike` with `strikes`
+- `game:finished` with `status`, `reason` and `scoreMs`

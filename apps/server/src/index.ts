@@ -5,8 +5,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
 import { Server as SocketIOServer } from 'socket.io';
+import { createAdminAuth, createApiRouter, MAX_PAYLOAD_BYTES, type AdminAuthOptions } from './api/index.js';
 import { checkDatabase, DEFAULT_DB_PATH, openDatabase, runMigrations, type Db } from './database/index.js';
 import { listLanAddresses } from './network.js';
+import { createSessionService, type SessionService, type SessionServiceOptions } from './sessions/index.js';
+import { registerSocketHandlers } from './sockets/index.js';
 
 export const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
@@ -19,6 +22,9 @@ export interface ServerOptions {
   dbPath?: string;
   webDist?: string;
   tls?: TlsFiles;
+  admin?: AdminAuthOptions;
+  roundSettings?: SessionServiceOptions['roundSettings'];
+  now?: () => number;
 }
 
 export interface CodeOrXplodeServer {
@@ -26,6 +32,7 @@ export interface CodeOrXplodeServer {
   httpServer: HttpServer;
   io: SocketIOServer;
   db: Db;
+  sessions: SessionService;
   close: () => Promise<void>;
 }
 
@@ -34,10 +41,11 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
   const webDist = options.webDist ?? WEB_DIST;
   const db: Db = openDatabase(options.dbPath ?? DEFAULT_DB_PATH);
   runMigrations(db);
+  const sessions = createSessionService({ db, now: options.now, roundSettings: options.roundSettings });
+  const adminAuth = createAdminAuth(options.admin);
 
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', (_req, res) => {
     const dbOk = checkDatabase(db);
@@ -47,6 +55,8 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
       uptimeMs: Date.now() - startedAt,
     });
   });
+
+  app.use('/api', createApiRouter({ sessions, adminAuth }));
 
   app.use(express.static(webDist));
   app.get('*', (_req, res, next) => {
@@ -61,14 +71,17 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
         app,
       )
     : createHttpServer(app);
-  const io = new SocketIOServer(httpServer);
+  const io = new SocketIOServer(httpServer, { maxHttpBufferSize: MAX_PAYLOAD_BYTES });
+  registerSocketHandlers(io, sessions);
+  sessions.resumeActiveSessions();
 
   async function close(): Promise<void> {
+    sessions.close();
     await new Promise<void>((resolve) => io.close(() => resolve()));
     if (db.open) db.close();
   }
 
-  return { app, httpServer, io, db, close };
+  return { app, httpServer, io, db, sessions, close };
 }
 
 function readTlsFromEnv(env: NodeJS.ProcessEnv): TlsFiles | undefined {
@@ -86,7 +99,11 @@ function start(): void {
   const host = process.env.HOST ?? '0.0.0.0';
   const tls = readTlsFromEnv(process.env);
   const dbPath = process.env.DB_PATH ?? DEFAULT_DB_PATH;
-  const server = createServer({ dbPath, tls });
+  const server = createServer({
+    dbPath,
+    tls,
+    admin: { password: process.env.ADMIN_PASSWORD, secret: process.env.ADMIN_SECRET },
+  });
   const protocol = tls ? 'https' : 'http';
 
   if (!existsSync(path.join(WEB_DIST, 'index.html'))) {
@@ -95,6 +112,7 @@ function start(): void {
 
   server.httpServer.listen(port, host, () => {
     console.log(`database: ${dbPath}`);
+    if (!process.env.ADMIN_PASSWORD) console.warn('ADMIN_PASSWORD is not set; admin login is disabled');
     console.log(`server listening on ${protocol}://localhost:${port}`);
     for (const address of listLanAddresses()) {
       console.log(`  on your network: ${protocol}://${address}:${port}`);

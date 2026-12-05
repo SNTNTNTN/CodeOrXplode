@@ -1,0 +1,579 @@
+import { randomUUID } from 'node:crypto';
+import {
+  createRound,
+  ENGINE_VERSION,
+  generate,
+  generateLayout,
+  getPublicState,
+  reduceRound,
+  type BombFace,
+  type Difficulty,
+  type EngineAction,
+  type EngineSnapshot,
+  type RoundSettings,
+  type RoundState,
+  type StateValue,
+} from '@codeorxplode/game-engine';
+import { isUniqueConstraintError, withTransaction, type Db } from '../database/index.js';
+import { createToken, hashToken, tokenMatchesHash } from './tokens.js';
+
+export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'];
+export const PLAYABLE_MODULE_IDS: readonly string[] = ['test-module'];
+export const DEFAULT_ROUND_SETTINGS: Omit<RoundSettings, 'difficulty'> = {
+  durationMs: 300_000,
+  maxStrikes: 3,
+  strikePenaltyMs: 15_000,
+  mode: 'solo',
+};
+
+const MAX_NICKNAME_LENGTH = 24;
+const MAX_ID_LENGTH = 64;
+
+export type RejectionReason =
+  | 'DUPLICATE_ACTION'
+  | 'STALE_REVISION'
+  | 'INVALID_ACTION'
+  | 'MODULE_NOT_FOUND'
+  | 'MODULE_ALREADY_SOLVED'
+  | 'ROUND_NOT_ACTIVE'
+  | 'TIME_EXPIRED';
+
+export type SessionEvent =
+  | { readonly type: 'game:started' }
+  | { readonly type: 'module:action'; readonly moduleId: string; readonly hit: boolean }
+  | { readonly type: 'module:solved'; readonly moduleId: string }
+  | { readonly type: 'game:strike'; readonly strikes: number }
+  | {
+      readonly type: 'game:finished';
+      readonly status: 'solved' | 'failed' | 'abandoned';
+      readonly reason: string;
+      readonly scoreMs: number | null;
+    };
+
+export type SessionStatus = RoundState['status'] | 'abandoned';
+
+export interface ModuleView {
+  readonly instanceId: string;
+  readonly moduleId: string;
+  readonly face: BombFace;
+  readonly slot: number;
+  readonly publicState: StateValue;
+}
+
+export interface SessionView {
+  readonly sessionId: string;
+  readonly nickname: string;
+  readonly difficulty: Difficulty;
+  readonly status: SessionStatus;
+  readonly engineVersion: string;
+  readonly revision: number;
+  readonly strikes: number;
+  readonly maxStrikes: number;
+  readonly solvedModuleIds: readonly string[];
+  readonly modules: readonly ModuleView[];
+  readonly serverTimeMs: number;
+  readonly startedAtMs: number | null;
+  readonly deadlineAtMs: number | null;
+  readonly endedAtMs: number | null;
+  readonly scoreMs: number | null;
+  readonly reason: string | null;
+}
+
+export interface SessionUpdate {
+  readonly sessionId: string;
+  readonly session: SessionView;
+  readonly events: readonly SessionEvent[];
+}
+
+export interface ActionOutcome extends SessionUpdate {
+  readonly accepted: boolean;
+  readonly rejectionReason?: RejectionReason;
+}
+
+export interface CreatedSession {
+  readonly sessionId: string;
+  readonly playerToken: string;
+  readonly session: SessionView;
+}
+
+export type SessionErrorCode = 'NOT_FOUND' | 'UNAUTHORIZED' | 'INVALID_INPUT';
+
+export class SessionError extends Error {
+  constructor(
+    readonly code: SessionErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'SessionError';
+  }
+}
+
+export interface SessionServiceOptions {
+  db: Db;
+  now?: () => number;
+  roundSettings?: Partial<Omit<RoundSettings, 'difficulty'>>;
+}
+
+interface Placement {
+  readonly instanceId: string;
+  readonly moduleId: string;
+  readonly face: BombFace;
+  readonly slot: number;
+}
+
+interface StoredState {
+  readonly round: RoundState;
+  readonly placements: readonly Placement[];
+}
+
+interface SessionRow {
+  session_id: string;
+  status: 'active' | 'won' | 'lost' | 'abandoned';
+  state: string;
+  player_token_hash: string;
+  nickname: string;
+  difficulty: Difficulty;
+}
+
+interface LoadedSession {
+  readonly sessionId: string;
+  readonly dbStatus: SessionRow['status'];
+  readonly tokenHash: string;
+  readonly nickname: string;
+  readonly difficulty: Difficulty;
+  readonly round: RoundState;
+  readonly placements: readonly Placement[];
+}
+
+type Listener = (update: SessionUpdate) => void;
+
+function requireString(value: unknown, field: string, maxLength: number): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > maxLength) {
+    throw new SessionError('INVALID_INPUT', `${field} must be a non-empty string of at most ${maxLength} characters`);
+  }
+  return value.trim();
+}
+
+function parseDifficulty(value: unknown): Difficulty {
+  if (value === undefined) return 'easy';
+  if (typeof value === 'string' && (DIFFICULTIES as readonly string[]).includes(value)) {
+    return value as Difficulty;
+  }
+  throw new SessionError('INVALID_INPUT', `difficulty must be one of ${DIFFICULTIES.join(', ')}`);
+}
+
+function planModules(seed: string, difficulty: Difficulty): Placement[] {
+  try {
+    return [...generateLayout(seed, { difficulty, allowedModuleIds: PLAYABLE_MODULE_IDS })];
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return PLAYABLE_MODULE_IDS.map((moduleId, index) => ({
+      instanceId: `${moduleId}-${index}`,
+      moduleId,
+      face: 'front',
+      slot: index,
+    }));
+  }
+}
+
+function dbStatusFor(round: RoundState): SessionRow['status'] {
+  if (round.status === 'solved') return 'won';
+  if (round.status === 'failed') return 'lost';
+  return 'active';
+}
+
+function isFinished(round: RoundState): round is Extract<RoundState, { status: 'solved' | 'failed' }> {
+  return round.status === 'solved' || round.status === 'failed';
+}
+
+function describeTransition(previous: RoundState, next: RoundState, moduleId?: string): SessionEvent[] {
+  const events: SessionEvent[] = [];
+  if (previous.status === 'waiting' && next.status !== 'waiting') {
+    events.push({ type: 'game:started' });
+  }
+  if (moduleId !== undefined && next.snapshot.revision !== previous.snapshot.revision) {
+    const struck = next.strikes > previous.strikes;
+    events.push({ type: 'module:action', moduleId, hit: !struck });
+    if (struck) events.push({ type: 'game:strike', strikes: next.strikes });
+    if (next.solvedModuleIds.length > previous.solvedModuleIds.length) {
+      events.push({ type: 'module:solved', moduleId });
+    }
+  }
+  if (!isFinished(previous) && isFinished(next)) {
+    events.push({ type: 'game:finished', status: next.status, reason: next.reason, scoreMs: next.scoreMs });
+  }
+  return events;
+}
+
+export function createSessionService(options: SessionServiceOptions) {
+  const { db } = options;
+  const now = options.now ?? Date.now;
+  const baseSettings = { ...DEFAULT_ROUND_SETTINGS, ...options.roundSettings };
+  const listeners = new Set<Listener>();
+  const timers = new Map<string, NodeJS.Timeout>();
+
+  const selectSession = db.prepare(
+    'SELECT session_id, status, state, player_token_hash, nickname, difficulty FROM sessions WHERE session_id = ?',
+  );
+  const selectActiveSessionIds = db.prepare("SELECT session_id FROM sessions WHERE status = 'active' ORDER BY id");
+  const insertSession = db.prepare(`
+    INSERT INTO sessions (session_id, seed, engine_version, revision, status, state, player_token_hash, participant_id, nickname, difficulty)
+    VALUES (@sessionId, @seed, @engineVersion, 0, 'active', @state, @tokenHash, @participantId, @nickname, @difficulty)
+  `);
+  const updateSession = db.prepare(`
+    UPDATE sessions
+    SET state = @state, revision = @revision, status = @status, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    WHERE session_id = @sessionId
+  `);
+  const abandonSession = db.prepare(
+    "UPDATE sessions SET status = 'abandoned', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE session_id = ?",
+  );
+  const selectAction = db.prepare('SELECT session_id FROM actions WHERE action_id = ?');
+  const insertAction = db.prepare(
+    'INSERT INTO actions (action_id, session_id, module_id, revision, payload) VALUES (?, ?, ?, ?, ?)',
+  );
+  const insertResult = db.prepare(`
+    INSERT OR IGNORE INTO results (session_id, player_name, outcome, score, time_ms, strikes, solved_modules, difficulty)
+    VALUES (@sessionId, @nickname, @outcome, @score, @timeMs, @strikes, @solvedModules, @difficulty)
+  `);
+
+  function load(sessionId: unknown): LoadedSession {
+    const row = typeof sessionId === 'string' ? (selectSession.get(sessionId) as SessionRow | undefined) : undefined;
+    if (!row) {
+      throw new SessionError('NOT_FOUND', 'Session not found');
+    }
+    const state = JSON.parse(row.state) as StoredState;
+    return {
+      sessionId: row.session_id,
+      dbStatus: row.status,
+      tokenHash: row.player_token_hash,
+      nickname: row.nickname,
+      difficulty: row.difficulty,
+      round: state.round,
+      placements: state.placements,
+    };
+  }
+
+  function toView(session: LoadedSession): SessionView {
+    const { round } = session;
+    const publicSnapshot = getPublicState(round.snapshot);
+    const modules = session.placements.map((placement) => ({
+      ...placement,
+      publicState: publicSnapshot.modules.find((module) => module.moduleId === placement.moduleId)?.publicState ?? null,
+    }));
+    const started = round.status === 'waiting' ? undefined : round;
+    const finished = isFinished(round) ? round : undefined;
+    const abandoned = session.dbStatus === 'abandoned';
+    return {
+      sessionId: session.sessionId,
+      nickname: session.nickname,
+      difficulty: session.difficulty,
+      status: abandoned ? 'abandoned' : round.status,
+      engineVersion: publicSnapshot.engineVersion,
+      revision: publicSnapshot.revision,
+      strikes: round.strikes,
+      maxStrikes: started?.settings.maxStrikes ?? baseSettings.maxStrikes,
+      solvedModuleIds: round.solvedModuleIds,
+      modules,
+      serverTimeMs: now(),
+      startedAtMs: started?.startedAt ?? null,
+      deadlineAtMs: started?.deadline ?? null,
+      endedAtMs: finished?.endedAt ?? null,
+      scoreMs: finished?.scoreMs ?? null,
+      reason: abandoned ? 'abandoned' : (finished?.reason ?? null),
+    };
+  }
+
+  function save(session: LoadedSession, round: RoundState): LoadedSession {
+    const state: StoredState = { round, placements: session.placements };
+    updateSession.run({
+      sessionId: session.sessionId,
+      state: JSON.stringify(state),
+      revision: round.snapshot.revision,
+      status: dbStatusFor(round),
+    });
+    if (isFinished(round)) {
+      insertResult.run({
+        sessionId: session.sessionId,
+        nickname: session.nickname,
+        outcome: round.status === 'solved' ? 'won' : 'lost',
+        score: round.scoreMs,
+        timeMs: round.endedAt - round.startedAt,
+        strikes: round.strikes,
+        solvedModules: round.solvedModuleIds.length,
+        difficulty: session.difficulty,
+      });
+    }
+    return { ...session, round, dbStatus: dbStatusFor(round) };
+  }
+
+  function publish(update: SessionUpdate): void {
+    for (const listener of listeners) {
+      listener(update);
+    }
+  }
+
+  function cancelTimer(sessionId: string): void {
+    const timer = timers.get(sessionId);
+    if (timer) {
+      clearTimeout(timer);
+      timers.delete(sessionId);
+    }
+  }
+
+  function scheduleDeadline(session: LoadedSession): void {
+    cancelTimer(session.sessionId);
+    if (session.dbStatus !== 'active' || session.round.status !== 'playing') return;
+    const delay = Math.max(0, session.round.deadline - now());
+    const timer = setTimeout(() => {
+      timers.delete(session.sessionId);
+      expireIfDue(session.sessionId);
+    }, delay);
+    timer.unref();
+    timers.set(session.sessionId, timer);
+  }
+
+  function expireInTransaction(session: LoadedSession): { session: LoadedSession; events: SessionEvent[] } {
+    if (session.dbStatus !== 'active' || session.round.status !== 'playing' || now() < session.round.deadline) {
+      return { session, events: [] };
+    }
+    const next = reduceRound(session.round, { type: 'tick', now: now() });
+    return { session: save(session, next), events: describeTransition(session.round, next) };
+  }
+
+  function expireIfDue(sessionId: string): SessionUpdate | undefined {
+    const { session, events } = withTransaction(db, () => expireInTransaction(load(sessionId)));
+    if (events.length === 0) return undefined;
+    cancelTimer(sessionId);
+    const update = { sessionId, session: toView(session), events };
+    publish(update);
+    return update;
+  }
+
+  function authorize(sessionId: unknown, token: unknown): LoadedSession {
+    const session = load(sessionId);
+    if (typeof token !== 'string' || !tokenMatchesHash(token, session.tokenHash)) {
+      throw new SessionError('UNAUTHORIZED', 'Invalid player token');
+    }
+    return session;
+  }
+
+  function create(input: { nickname?: unknown; participantId?: unknown; difficulty?: unknown }): CreatedSession {
+    const nickname = requireString(input.nickname, 'nickname', MAX_NICKNAME_LENGTH);
+    const participantId =
+      input.participantId === undefined ? null : requireString(input.participantId, 'participantId', MAX_ID_LENGTH);
+    const difficulty = parseDifficulty(input.difficulty);
+    const sessionId = randomUUID();
+    const seed = randomUUID();
+    const placements = planModules(seed, difficulty);
+    const snapshot: EngineSnapshot = {
+      sessionId,
+      revision: 0,
+      engineVersion: ENGINE_VERSION,
+      modules: [...new Set(placements.map((placement) => placement.moduleId))].map((moduleId) =>
+        generate(moduleId, seed),
+      ),
+    };
+    const round = createRound(snapshot);
+    const playerToken = createToken();
+    const state: StoredState = { round, placements };
+    insertSession.run({
+      sessionId,
+      seed,
+      engineVersion: ENGINE_VERSION,
+      state: JSON.stringify(state),
+      tokenHash: hashToken(playerToken),
+      participantId,
+      nickname,
+      difficulty,
+    });
+    return { sessionId, playerToken, session: toView(load(sessionId)) };
+  }
+
+  function get(sessionId: unknown): SessionView {
+    const session = load(sessionId);
+    const pastDeadline =
+      session.dbStatus === 'active' && session.round.status === 'playing' && now() >= session.round.deadline;
+    if (!pastDeadline) return toView(session);
+    expireIfDue(session.sessionId);
+    return toView(load(session.sessionId));
+  }
+
+  function getForPlayer(sessionId: unknown, token: unknown): SessionView {
+    authorize(sessionId, token);
+    return get(sessionId);
+  }
+
+  function listActive(): SessionView[] {
+    return selectActiveSessionIds
+      .all()
+      .map((row) => (row as { session_id: string }).session_id)
+      .map((sessionId) => get(sessionId))
+      .filter((session) => session.status === 'waiting' || session.status === 'playing');
+  }
+
+  function start(sessionId: unknown, token: unknown): SessionUpdate {
+    authorize(sessionId, token);
+    const { session, events } = withTransaction(db, () => {
+      const current = load(sessionId);
+      if (current.dbStatus !== 'active' || current.round.status !== 'waiting') {
+        return { session: current, events: [] as SessionEvent[] };
+      }
+      const next = reduceRound(current.round, {
+        type: 'start',
+        now: now(),
+        settings: { ...baseSettings, difficulty: current.difficulty },
+      });
+      return { session: save(current, next), events: describeTransition(current.round, next) };
+    });
+    scheduleDeadline(session);
+    const update = { sessionId: session.sessionId, session: toView(session), events };
+    if (events.length > 0) publish(update);
+    return update;
+  }
+
+  function reject(session: LoadedSession, rejectionReason: RejectionReason, events: SessionEvent[] = []): ActionOutcome {
+    return { sessionId: session.sessionId, accepted: false, rejectionReason, session: toView(session), events };
+  }
+
+  function evaluateAction(
+    current: LoadedSession,
+    input: { actionId: string; moduleId: string; revision: number; payload: unknown },
+  ): ActionOutcome & { stored: LoadedSession } {
+    const existing = selectAction.get(input.actionId);
+    if (existing) {
+      return { ...reject(current, 'DUPLICATE_ACTION'), stored: current };
+    }
+    if (current.dbStatus !== 'active' || current.round.status !== 'playing') {
+      return { ...reject(current, 'ROUND_NOT_ACTIVE'), stored: current };
+    }
+    const expired = expireInTransaction(current);
+    if (expired.events.length > 0) {
+      return { ...reject(expired.session, 'TIME_EXPIRED', expired.events), stored: expired.session };
+    }
+    if (input.revision !== current.round.snapshot.revision) {
+      return { ...reject(current, 'STALE_REVISION'), stored: current };
+    }
+    if (!current.round.snapshot.modules.some((module) => module.moduleId === input.moduleId)) {
+      return { ...reject(current, 'MODULE_NOT_FOUND'), stored: current };
+    }
+    if (current.round.solvedModuleIds.includes(input.moduleId)) {
+      return { ...reject(current, 'MODULE_ALREADY_SOLVED'), stored: current };
+    }
+
+    const action: EngineAction = {
+      sessionId: current.sessionId,
+      actionId: input.actionId,
+      moduleId: input.moduleId,
+      revision: input.revision,
+      payload: input.payload,
+    };
+    const next = reduceRound(current.round, { type: 'action', now: now(), action });
+    if (next === current.round) {
+      return { ...reject(current, 'INVALID_ACTION'), stored: current };
+    }
+
+    try {
+      insertAction.run(
+        input.actionId,
+        current.sessionId,
+        input.moduleId,
+        input.revision,
+        JSON.stringify(input.payload ?? null),
+      );
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        return { ...reject(current, 'DUPLICATE_ACTION'), stored: current };
+      }
+      throw error;
+    }
+    const stored = save(current, next);
+    return {
+      sessionId: current.sessionId,
+      accepted: true,
+      session: toView(stored),
+      events: describeTransition(current.round, next, input.moduleId),
+      stored,
+    };
+  }
+
+  function submitAction(
+    sessionId: unknown,
+    token: unknown,
+    input: { actionId?: unknown; moduleId?: unknown; revision?: unknown; payload?: unknown },
+  ): ActionOutcome {
+    authorize(sessionId, token);
+    const actionId = requireString(input.actionId, 'actionId', MAX_ID_LENGTH);
+    const moduleId = requireString(input.moduleId, 'moduleId', MAX_ID_LENGTH);
+    if (typeof input.revision !== 'number' || !Number.isSafeInteger(input.revision) || input.revision < 0) {
+      throw new SessionError('INVALID_INPUT', 'revision must be a non-negative integer');
+    }
+    const revision = input.revision;
+
+    const { stored, ...outcome } = withTransaction(db, () =>
+      evaluateAction(load(sessionId), { actionId, moduleId, revision, payload: input.payload }),
+    );
+    if (stored.dbStatus !== 'active') cancelTimer(stored.sessionId);
+    if (outcome.events.length > 0) {
+      publish({ sessionId: outcome.sessionId, session: outcome.session, events: outcome.events });
+    }
+    return outcome;
+  }
+
+  function reset(sessionId: unknown): SessionUpdate {
+    const session = withTransaction(db, () => {
+      const current = load(sessionId);
+      if (current.dbStatus === 'active') {
+        abandonSession.run(current.sessionId);
+      }
+      return load(current.sessionId);
+    });
+    cancelTimer(session.sessionId);
+    const events: SessionEvent[] = [{ type: 'game:finished', status: 'abandoned', reason: 'abandoned', scoreMs: null }];
+    const update = { sessionId: session.sessionId, session: toView(session), events };
+    publish(update);
+    return update;
+  }
+
+  function resumeActiveSessions(): void {
+    for (const row of selectActiveSessionIds.all()) {
+      const sessionId = (row as { session_id: string }).session_id;
+      const session = load(sessionId);
+      if (session.round.status !== 'playing') continue;
+      if (now() >= session.round.deadline) {
+        expireIfDue(sessionId);
+      } else {
+        scheduleDeadline(session);
+      }
+    }
+  }
+
+  function subscribe(listener: Listener): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  function close(): void {
+    for (const sessionId of [...timers.keys()]) cancelTimer(sessionId);
+    listeners.clear();
+  }
+
+  return {
+    create,
+    get,
+    getForPlayer,
+    listActive,
+    start,
+    submitAction,
+    reset,
+    expireIfDue,
+    resumeActiveSessions,
+    authorize: (sessionId: unknown, token: unknown) => {
+      authorize(sessionId, token);
+    },
+    subscribe,
+    close,
+  };
+}
+
+export type SessionService = ReturnType<typeof createSessionService>;

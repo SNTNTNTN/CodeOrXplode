@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { listMigrationFiles } from './database/index.js';
 import { createServer } from './index.js';
 
 describe('@codeorxplode/server', () => {
@@ -66,7 +67,9 @@ describe('restart', () => {
     expect(second.db.prepare('SELECT value FROM settings WHERE key = ?').get('roundSeconds')).toEqual({
       value: '120',
     });
-    expect(second.db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()).toEqual({ count: 1 });
+    expect(second.db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()).toEqual({
+      count: listMigrationFiles().length,
+    });
     await second.close();
 
     rmSync(tempDir, { recursive: true, force: true });
