@@ -1,6 +1,6 @@
 # Mobile player flow
 
-Start at `/`. Use `/play` to enter a nickname and choose Solo or Duo. Join a Duo session through `/join` or `/join/:code`. The lobby at `/lobby/:sessionId` shows participants, the Duo join code, and readiness. The Solo player or Defuser can start when everyone is ready. Starting takes the player to `/game`, where engine integration belongs to F04.
+Start at `/`. Use `/play` to enter a nickname and choose Solo or Duo. Join a Duo session through `/join` or `/join/:code`. The lobby at `/lobby/:sessionId` shows participants, the Duo join code, and readiness. The Solo player or Defuser can start when everyone is ready. Starting takes the player to `/game`, which runs a local test round from the engine registry. `GameScreen` in `apps/web/src/game/screen` shows the timer, strikes, solved count and a mute toggle above the device; tapping a module opens it in an overlay, and "Back to device" returns without resetting the round. Win or loss comes only from the engine's round state (`apps/web/src/game/round/game-round.ts`). Add `?seed=<value>` to replay the same round.
 
 F02 uses the in-memory mock in `apps/web/src/game/session/active-session-adapter.ts`. Duo can simulate a partner, and an unknown valid join code can create a mock room for the join flow. These sessions are local to the running app and are lost on refresh. To connect the backend, implement the frontend `SessionAdapter` against the [sessions API](sessions-api.md) and supply it through the existing adapter provider.
 

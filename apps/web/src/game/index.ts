@@ -21,3 +21,18 @@ export type {
   SessionErrorCode,
   SessionMembership,
 } from './session/session-types.js';
+export { GameScreen } from './screen/GameScreen.js';
+export type { GameScreenProps } from './screen/GameScreen.js';
+export { PLAYABLE_MODULE_IDS } from './round/playable-modules.js';
+export { SEED_PARAM, createRoundSeed, resolveRoundSeed } from './round/round-seed.js';
+export {
+  DEFAULT_GAME_ENGINE,
+  TEST_ROUND_SETTINGS,
+  createGameRound,
+  formatRemainingTime,
+  getGameRoundView,
+  startGameRound,
+  submitModuleAction,
+  tickGameRound,
+} from './round/game-round.js';
+export type { GameEngine, GameRound, GameRoundStatus, GameRoundView } from './round/game-round.js';
