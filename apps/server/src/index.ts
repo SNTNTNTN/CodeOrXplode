@@ -8,6 +8,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { createAdminAuth, createApiRouter, MAX_PAYLOAD_BYTES, type AdminAuthOptions } from './api/index.js';
 import { checkDatabase, DEFAULT_DB_PATH, openDatabase, runMigrations, type Db } from './database/index.js';
 import { listLanAddresses } from './network.js';
+import { createOfflineResultService, createOfflineResultsRouter, type OfflineResultService } from './results/index.js';
 import { createSessionService, type SessionService, type SessionServiceOptions } from './sessions/index.js';
 import { registerSocketHandlers } from './sockets/index.js';
 
@@ -33,6 +34,7 @@ export interface CodeOrXplodeServer {
   io: SocketIOServer;
   db: Db;
   sessions: SessionService;
+  offlineResults: OfflineResultService;
   close: () => Promise<void>;
 }
 
@@ -43,6 +45,7 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
   runMigrations(db);
   const sessions = createSessionService({ db, now: options.now, roundSettings: options.roundSettings });
   const adminAuth = createAdminAuth(options.admin);
+  const offlineResults = createOfflineResultService({ db, now: options.now, roundSettings: options.roundSettings });
 
   const app = express();
   app.disable('x-powered-by');
@@ -56,6 +59,7 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
     });
   });
 
+  app.use('/api', createOfflineResultsRouter({ offlineResults, adminAuth }));
   app.use('/api', createApiRouter({ sessions, adminAuth }));
 
   app.use(express.static(webDist));
@@ -81,7 +85,7 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
     if (db.open) db.close();
   }
 
-  return { app, httpServer, io, db, sessions, close };
+  return { app, httpServer, io, db, sessions, offlineResults, close };
 }
 
 function readTlsFromEnv(env: NodeJS.ProcessEnv): TlsFiles | undefined {
