@@ -24,9 +24,23 @@ Root config (`package.json`, `tsconfig.base.json`, CI, this file) affects everyo
 6. A human reviews the change before anything is committed.
 7. `packages/game-engine` stays pure TypeScript: no imports of React, the DOM or networking (no `fetch`, sockets, `window`, `document`).
 
+## TypeScript naming conventions
+
+| Construct | Convention | Example |
+|---|---|---|
+| Variables & parameters | `camelCase` | `const userProfile = ...` |
+| Functions & methods | `camelCase` | `function getUserData() {}` |
+| Global constants | `UPPER_SNAKE_CASE` | `const MAX_RETRIES = 3;` |
+| Classes | `PascalCase` | `class DatabaseConnection {}` |
+| Interfaces & type aliases | `PascalCase` | `interface UserProfile {}`, `type Status = 'ok' \| 'error'` |
+| Enums & enum members | `PascalCase` | `enum HttpStatus { Ok = 200, NotFound = 404 }` |
+| Generics | Single uppercase letter or `PascalCase` | `T`, `TData`, `TResponse` |
+| React components (`.tsx` files & functions) | `PascalCase` | `AdminPage.tsx`, `function AdminPage() {}` |
+| Files & directories (non-component) | `kebab-case` (or `camelCase` for hooks) | `user-service.ts`, `useAuth.ts`, `product-pool/` |
+
 ## Git workflow
 
-- Work on feature branches, never directly on `main`.
+- Work on feature branches, never directly on `main` (see `.agents/skills/branch-naming`).
 - Pull request title starts with the task ID, e.g. `F01: monorepo skeleton`.
 - After a blocking task is merged, update your branch:
 
