@@ -29,6 +29,7 @@ function OfflineGameScreen({ source, ...options }: ScreenOptions & { readonly so
     record: source.record,
     ticket: source.ticket,
     result: source.result,
+    synced: source.synced,
     clock: options.clock,
   });
   return <GameScreen {...options} controller={controller} onPlayAgain={() => void clearActiveRounds(source.storage)} />;

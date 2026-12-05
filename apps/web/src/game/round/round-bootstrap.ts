@@ -4,6 +4,7 @@ import { GAME_MODULE_IDS } from '../../modules/registry.js';
 import {
   ACTIVE_ROUND_KEY,
   createOfflineRound,
+  isOfflineResultSynced,
   listOfflineResults,
   loadOfflineTicket,
   OfflineEngineVersionError,
@@ -45,6 +46,7 @@ export interface OfflineRoundSource {
   readonly record: OfflineRound;
   readonly ticket: OfflineTicket | null;
   readonly result: OfflineResultExport | null;
+  readonly synced: boolean;
 }
 
 export type RoundSource = OnlineRoundSource | OfflineRoundSource;
@@ -84,13 +86,18 @@ async function onlineSource(options: BootstrapOptions, stored: StoredOnlineRound
 }
 
 async function offlineSource(storage: OfflineStorage, record: OfflineRound): Promise<OfflineRoundSource> {
-  const [ticket, results] = await Promise.all([loadOfflineTicket(storage), listOfflineResults(storage)]);
+  const [ticket, results, synced] = await Promise.all([
+    loadOfflineTicket(storage),
+    listOfflineResults(storage),
+    isOfflineResultSynced(storage, record.sessionId),
+  ]);
   return {
     kind: 'offline',
     storage,
     record,
     ticket: ticket?.sessionId === record.sessionId ? ticket : null,
     result: results.find((entry) => entry.sessionId === record.sessionId) ?? null,
+    synced,
   };
 }
 

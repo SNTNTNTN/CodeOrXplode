@@ -10,7 +10,7 @@ const CONNECTION_LABELS: Readonly<Record<ConnectionState, string>> = {
 };
 
 const MODE_LABELS: Readonly<Record<Exclude<RoundMode, 'online'>, string>> = {
-  offline: 'Offline round · result is exported as a QR code',
+  offline: 'Offline round · result uploads automatically when back online',
   practice: 'Practice round · the result is not recorded',
 };
 

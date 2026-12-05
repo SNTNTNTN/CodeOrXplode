@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap');
 @import './jetbrains-brand.css';
 
 @keyframes jbCubeOrbit {
@@ -129,8 +128,8 @@
   --stage-aura-outer: rgba(8, 124, 250, 0.04);
   --stage-timer-color: #ffffff;
   --rule-color: #24242a;
-  --font-editorial: 'Archivo', 'JetBrains Sans', system-ui, -apple-system, sans-serif;
-  --font-tabular: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-editorial: var(--jb-font-display);
+  --font-tabular: var(--jb-font-mono);
   --cube-size: clamp(240px, 31vh, 360px);
   --cube-half: calc(var(--cube-size) / 2);
 
