@@ -1,2 +1,12 @@
-// TODO: scene (owner: Member 1, Frontend)
-export {};
+export { DeviceScene } from './DeviceScene.js';
+export type { DeviceSceneProps } from './DeviceScene.js';
+export { Device2DView } from './Device2DView.js';
+export { DeviceCss3DView } from './DeviceCss3DView.js';
+export type { DeviceRendererProps } from './renderer-types.js';
+export { DEVICE_FACES, FACE_LABELS, FACE_ORIENTATIONS } from './device-faces.js';
+export type { DeviceFace } from './device-faces.js';
+export { buildSceneLayout } from './scene-layout.js';
+export type { ModuleStatus, SceneLayout, SceneModule, ScenePlacement } from './scene-layout.js';
+export { DEFAULT_TRANSITION_MS } from './face-navigation.js';
+export { detectWebGL, resolveRenderMode } from './render-mode.js';
+export type { SceneRenderMode, SceneRenderPreference } from './render-mode.js';
