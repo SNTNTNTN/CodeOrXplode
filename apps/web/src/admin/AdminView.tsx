@@ -18,6 +18,7 @@ import type {
 import { formatDurationMs } from './format-ms';
 import { defaultBoothAdapter } from './mock-booth-adapter';
 import { RewardsOverview } from './rewards';
+import jetbrainsMonoWhite from '../spectator/assets/jetbrains-mono-white.svg';
 import './admin.css';
 
 type AdminTab = 'settings' | 'rewards' | 'offline' | 'stats';
@@ -211,22 +212,27 @@ export function AdminView({
 
   return (
     <div className="booth-shell">
-      <header className="booth-header">
-        <div>
-          <h1>Booth Admin</h1>
-          {settings ? (
-            <span className="booth-muted">
-              {settings.eventName} ({settings.eventId})
-            </span>
-          ) : null}
-        </div>
-        <div className="booth-inline-actions">
-          {adapter.isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
-          <button type="button" className="booth-btn" onClick={() => void handleLogout()}>
-            Sign Out
-          </button>
-        </div>
-      </header>
+      <div className="jb-spectrum-bar" />
+      <div className="booth-content">
+        <header className="booth-header">
+          <div className="booth-header-brand">
+            <img src={jetbrainsMonoWhite} alt="JetBrains" className="jb-brand-logo-compact" />
+            <div>
+              <h1>Booth Admin</h1>
+              {settings ? (
+                <span className="booth-muted">
+                  {settings.eventName} ({settings.eventId})
+                </span>
+              ) : null}
+            </div>
+          </div>
+          <div className="booth-inline-actions">
+            {adapter.isMock ? <span className="booth-mock-banner">DEV MOCK DATA</span> : null}
+            <button type="button" className="booth-btn" onClick={() => void handleLogout()}>
+              Sign Out
+            </button>
+          </div>
+        </header>
 
       {errorMessage ? (
         <div className="booth-error" role="alert">
@@ -386,6 +392,7 @@ export function AdminView({
           )}
         </section>
       ) : null}
+      </div>
     </div>
   );
 }

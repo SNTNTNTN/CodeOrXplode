@@ -27,6 +27,7 @@ export type {
   ModuleType,
   OfflineResultImport,
   OfflineResultStatus,
+  PublicFunctionShooterShot,
   ResultSource,
   RewardAvailability,
   RewardClaim,

@@ -130,6 +130,9 @@ export interface LeaderboardEntry {
   readonly playerName: string;
   readonly mode: GameMode;
   readonly difficulty: DifficultyLevel;
+  readonly outcome: 'solved' | 'failed';
+  readonly solvedModules: number;
+  readonly totalModules: number;
   readonly elapsedMs: number;
   readonly strikes: number;
   readonly penaltyMs: number;
@@ -196,6 +199,15 @@ export interface SpectatorSessionSummary {
   readonly revision: number;
 }
 
+export interface PublicFunctionShooterShot {
+  readonly moduleType: 'function-shooter';
+  readonly functionType: 'linear' | 'quadratic' | 'sine' | 'cosine' | 'absolute';
+  readonly params: Readonly<Record<string, number>>;
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly hit: boolean;
+}
+
 export interface SpectatorModuleEvent {
   readonly eventId: string;
   readonly sessionId: string;
@@ -204,6 +216,7 @@ export interface SpectatorModuleEvent {
   readonly summary: string;
   readonly outcome: 'hit' | 'miss' | 'solved';
   readonly timestampMs: number;
+  readonly publicShot?: PublicFunctionShooterShot;
 }
 
 export interface SpectatorSnapshot {
