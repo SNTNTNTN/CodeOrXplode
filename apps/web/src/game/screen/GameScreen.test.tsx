@@ -44,6 +44,42 @@ describe('GameScreen', () => {
     expect(markup).toContain('Test Module');
     expect(markup).not.toContain('Round result');
   });
+
+  it('lets a Solo player switch between the device and a preloaded manual', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const deviceFirst = renderToStaticMarkup(
+      <MemoryRouter>
+        <GameScreen sessionId="s" seed={SEED} moduleIds={['test-module']} clock={() => 0} soundPlayer={silentPlayer} renderMode="2d" />
+      </MemoryRouter>,
+    );
+    const manualFirst = renderToStaticMarkup(
+      <MemoryRouter>
+        <GameScreen sessionId="s" seed={SEED} moduleIds={['test-module']} clock={() => 0} soundPlayer={silentPlayer} renderMode="2d" initialPanel="manual" />
+      </MemoryRouter>,
+    );
+    vi.unstubAllGlobals();
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(deviceFirst).toContain('aria-label="Solo view"');
+    expect(deviceFirst).toMatch(/aria-pressed="true" aria-controls="solo-panel-device"/);
+    expect(deviceFirst).toMatch(/<div id="solo-panel-manual" hidden="">/);
+    expect(deviceFirst).toContain('Defusal manual');
+    expect(manualFirst).toMatch(/aria-pressed="true" aria-controls="solo-panel-manual"/);
+    expect(manualFirst).toMatch(/<div id="solo-panel-device" hidden="">/);
+    expect(manualFirst).toContain('Submit one digit from 0 to 9.');
+  });
+
+  it('never shows the seed or module solutions', () => {
+    const markup = renderToStaticMarkup(
+      <MemoryRouter>
+        <GameScreen sessionId="s" seed={SEED} moduleIds={['test-module']} clock={() => 0} soundPlayer={silentPlayer} renderMode="2d" initialPanel="manual" />
+      </MemoryRouter>,
+    );
+
+    expect(markup).not.toContain(SEED);
+    expect(markup).not.toMatch(/solution/i);
+  });
 });
 
 describe('GameHud', () => {

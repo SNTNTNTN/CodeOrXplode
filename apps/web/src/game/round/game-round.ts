@@ -5,6 +5,7 @@ import {
   getPublicState,
   reduceRound,
   type createEngine,
+  type Difficulty,
   type EngineModuleInstance,
   type RoundSettings,
   type RoundState,
@@ -13,12 +14,14 @@ import {
 import type { ScenePlacement } from '../../scene/index.js';
 import type { GameSoundCue } from './game-sound.js';
 
+export const TEST_ROUND_DIFFICULTY: Difficulty = 'easy';
+
 export const TEST_ROUND_SETTINGS: RoundSettings = {
   durationMs: 300_000,
   maxStrikes: 3,
   strikePenaltyMs: 10_000,
   mode: 'solo',
-  difficulty: 'easy',
+  difficulty: TEST_ROUND_DIFFICULTY,
 };
 
 const LAYOUT_DIFFICULTIES = [
