@@ -15,6 +15,7 @@ import {
   type StateValue,
 } from '@codeorxplode/game-engine';
 import { isUniqueConstraintError, withTransaction, type Db } from '../database/index.js';
+import { toRoundSettings, type EventService } from '../events/index.js';
 import { createToken, hashToken, tokenMatchesHash } from './tokens.js';
 
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'];
@@ -96,7 +97,7 @@ export interface CreatedSession {
   readonly session: SessionView;
 }
 
-export type SessionErrorCode = 'NOT_FOUND' | 'UNAUTHORIZED' | 'INVALID_INPUT';
+export type SessionErrorCode = 'NOT_FOUND' | 'UNAUTHORIZED' | 'INVALID_INPUT' | 'NOT_ACCEPTING';
 
 export class SessionError extends Error {
   constructor(
@@ -112,7 +113,10 @@ export interface SessionServiceOptions {
   db: Db;
   now?: () => number;
   roundSettings?: Partial<Omit<RoundSettings, 'difficulty'>>;
+  events?: EventService;
 }
+
+type SessionSettings = Omit<RoundSettings, 'difficulty'>;
 
 interface Placement {
   readonly instanceId: string;
@@ -133,6 +137,7 @@ interface SessionRow {
   player_token_hash: string;
   nickname: string;
   difficulty: Difficulty;
+  settings: string | null;
 }
 
 interface LoadedSession {
@@ -141,6 +146,7 @@ interface LoadedSession {
   readonly tokenHash: string;
   readonly nickname: string;
   readonly difficulty: Difficulty;
+  readonly settings: SessionSettings | null;
   readonly round: RoundState;
   readonly placements: readonly Placement[];
 }
@@ -154,8 +160,8 @@ function requireString(value: unknown, field: string, maxLength: number): string
   return value.trim();
 }
 
-function parseDifficulty(value: unknown): Difficulty {
-  if (value === undefined) return 'easy';
+function parseDifficulty(value: unknown, fallback: Difficulty): Difficulty {
+  if (value === undefined) return fallback;
   if (typeof value === 'string' && (DIFFICULTIES as readonly string[]).includes(value)) {
     return value as Difficulty;
   }
@@ -213,12 +219,16 @@ export function createSessionService(options: SessionServiceOptions) {
   const timers = new Map<string, NodeJS.Timeout>();
 
   const selectSession = db.prepare(
-    'SELECT session_id, status, state, player_token_hash, nickname, difficulty FROM sessions WHERE session_id = ?',
+    'SELECT session_id, status, state, player_token_hash, nickname, difficulty, settings FROM sessions WHERE session_id = ?',
   );
   const selectActiveSessionIds = db.prepare("SELECT session_id FROM sessions WHERE status = 'active' ORDER BY id");
   const insertSession = db.prepare(`
-    INSERT INTO sessions (session_id, seed, engine_version, revision, status, state, player_token_hash, participant_id, nickname, difficulty)
-    VALUES (@sessionId, @seed, @engineVersion, 0, 'active', @state, @tokenHash, @participantId, @nickname, @difficulty)
+    INSERT INTO sessions
+      (session_id, event_id, seed, engine_version, revision, status, state, player_token_hash, participant_id, nickname,
+       difficulty, settings)
+    VALUES
+      (@sessionId, @eventId, @seed, @engineVersion, 0, 'active', @state, @tokenHash, @participantId, @nickname,
+       @difficulty, @settings)
   `);
   const updateSession = db.prepare(`
     UPDATE sessions
@@ -249,6 +259,7 @@ export function createSessionService(options: SessionServiceOptions) {
       tokenHash: row.player_token_hash,
       nickname: row.nickname,
       difficulty: row.difficulty,
+      settings: row.settings ? (JSON.parse(row.settings) as SessionSettings) : null,
       round: state.round,
       placements: state.placements,
     };
@@ -272,7 +283,7 @@ export function createSessionService(options: SessionServiceOptions) {
       engineVersion: publicSnapshot.engineVersion,
       revision: publicSnapshot.revision,
       strikes: round.strikes,
-      maxStrikes: started?.settings.maxStrikes ?? baseSettings.maxStrikes,
+      maxStrikes: started?.settings.maxStrikes ?? session.settings?.maxStrikes ?? baseSettings.maxStrikes,
       solvedModuleIds: round.solvedModuleIds,
       modules,
       serverTimeMs: now(),
@@ -362,7 +373,12 @@ export function createSessionService(options: SessionServiceOptions) {
     const nickname = requireString(input.nickname, 'nickname', MAX_NICKNAME_LENGTH);
     const participantId =
       input.participantId === undefined ? null : requireString(input.participantId, 'participantId', MAX_ID_LENGTH);
-    const difficulty = parseDifficulty(input.difficulty);
+    const event = options.events?.getActive();
+    if (event && !event.settings.acceptingSessions) {
+      throw new SessionError('NOT_ACCEPTING', 'The booth is not accepting new rounds right now');
+    }
+    const difficulty = parseDifficulty(input.difficulty, event?.settings.difficulty ?? 'easy');
+    const settings: SessionSettings = event ? toRoundSettings(event.settings) : baseSettings;
     const sessionId = randomUUID();
     const seed = randomUUID();
     const placements = planModules(seed, difficulty);
@@ -379,6 +395,7 @@ export function createSessionService(options: SessionServiceOptions) {
     const state: StoredState = { round, placements };
     insertSession.run({
       sessionId,
+      eventId: event?.id ?? null,
       seed,
       engineVersion: ENGINE_VERSION,
       state: JSON.stringify(state),
@@ -386,6 +403,7 @@ export function createSessionService(options: SessionServiceOptions) {
       participantId,
       nickname,
       difficulty,
+      settings: JSON.stringify(settings),
     });
     return { sessionId, playerToken, session: toView(load(sessionId)) };
   }
@@ -422,7 +440,7 @@ export function createSessionService(options: SessionServiceOptions) {
       const next = reduceRound(current.round, {
         type: 'start',
         now: now(),
-        settings: { ...baseSettings, difficulty: current.difficulty },
+        settings: { ...(current.settings ?? baseSettings), difficulty: current.difficulty },
       });
       return { session: save(current, next), events: describeTransition(current.round, next) };
     });

@@ -2,11 +2,11 @@
 
 The server owns every round. It generates the modules, validates each action through the game engine, enforces the deadline and computes the score. The client only sends intents and renders what comes back. The code lives in `apps/server/src/sessions` (the round logic), `src/api` (REST) and `src/sockets` (Socket.IO).
 
-Only Solo rounds exist for now. Sessions are not linked to an event yet; that is left to B05.
+Only Solo rounds exist for now. Each session belongs to the active event and copies its settings when created; see `docs/booth-api.md`.
 
 ## Playing a round
 
-Create a session with `POST /api/sessions` and a body of `{ nickname, participantId?, difficulty? }`, where difficulty is `easy`, `medium` or `hard` and defaults to `easy`. The response holds `sessionId`, `playerToken` and the `session` view. Keep the token on the device: every player call sends it as `Authorization: Bearer <playerToken>`. The server stores only a hash of it.
+Create a session with `POST /api/sessions` and a body of `{ nickname, participantId?, difficulty? }`, where difficulty is `easy`, `medium` or `hard` and defaults to the event's difficulty. The response holds `sessionId`, `playerToken` and the `session` view. Keep the token on the device: every player call sends it as `Authorization: Bearer <playerToken>`. The server stores only a hash of it.
 
 `POST /api/sessions/:id/start` starts the countdown. Calling it again is harmless. `GET /api/sessions/:id` returns the current view, which is what a client should fetch after reloading.
 
