@@ -1,8 +1,8 @@
 # Code or Explode — Project Context
 
-**Version:** 0.1.0 | **Date:** 2026-12-05 | **Team:** four developers | **Status:** initial specification, implementation status unverified
+**Version:** 0.2.0 | **Date:** 2026-12-05 | **Team:** four developers | **Status:** product direction and verified progress
 
-This is a living project context for developers and AI coding agents. Keep it in the GitHub repository, preferably at `docs/PROJECT_CONTEXT.md`. Read it together with `AGENTS.md`, the current source code, shared contracts and the assigned task. It describes the product intent, not proof that any functionality already exists.
+This is a living project context for developers and AI coding agents. Keep it in the GitHub repository, preferably at `docs/project-context.md`. Read it together with `AGENTS.md`, the current source code, shared contracts and the assigned task. See [project decisions](project-decisions.md) for agreed direction and open questions, and [contracts](contracts.md) for the current and planned interfaces.
 
 ## 1. Project background and success criteria
 
@@ -62,24 +62,7 @@ The set of modules is deliberately extensible. Two modules are confirmed for the
 
 A versioned, deterministic game engine should be shared between browser and server. Use a seeded PRNG, derive a stable seed for each module instance, and generate the module type, layout, parameters and relevant visual metadata from the seed and frozen session settings. Randomness must not produce impossible tasks. Different seeds should provide variety; identical seed + engine version + configuration must reproduce the same state. Unique seeds alone do not guarantee unique visible puzzles.
 
-Proposed contract (actual names/signatures must match the repository's shared contracts):
-
-```ts
-interface ModuleInstance {
-  id: string;
-  type: string;
-  seed: number;
-  face: BombFace;
-  solved: boolean;
-  state: unknown;
-}
-interface ModuleAction {
-  actionId: string;
-  moduleId: string;
-  type: string;
-  payload: unknown;
-}
-```
+Use a stable instance ID for actions and completion, and a separate module type for registry lookup. The layout prefers different types and repeats them when necessary. See [contracts](contracts.md) for the integration target.
 
 Each module provides generation, pure action validation/reduction, public state projection, manual content, UI rendering and tests. The UI receives moduleId, seed, playerName, difficulty, mode, disabled and relevant state. Existing `onSolved`, `onStrike`, `onShot` or generic `onAction` callbacks must be adapted to the shared contract. Completion/strike notifications must originate from validated results, not untrusted client assertions. The core engine owns timer, strike policy, final status and scoring; modules do not change those independently.
 
@@ -130,9 +113,9 @@ Ideas, not committed scope: virtual dependency/color puzzle based on product sti
 
 ## 6. Ranking, difficulty and fairness
 
-The primary competitive metric is speed of successful completion. Proposed score = elapsed seconds + configurable penalty per strike (initial suggestion: 15 s). Lower is better. Only successful rounds qualify for normal ranking; keep failed rounds for statistics. Freeze settings for each started session. Separate rankings by event, Solo/Duo and difficulty; if rules change significantly, separate competitive configurations or reset the competition explicitly. Establish a stable tie-break (e.g. fewer strikes then completion order/session ID) in the shared contract.
+Rank eligible successful rounds by score in milliseconds, computed as elapsed time plus the configured penalty per strike. The default penalty is 15,000 ms. Rank separately by event, mode and difficulty, with ties broken by fewer strikes, earlier recorded finish and session ID. Keep failed rounds for statistics.
 
-Difficulty presets, number of modules, time limit, strike limit and available functions remain adjustable. Previous suggested defaults: Easy 3 modules/180 s/3 strikes; Normal 4/180 s/3 strikes; Hard 5/240 s/2 strikes. These are not commitments and must reflect available module types and playtest results. Duo Normal is a suggested main competition category. Avoid ranking puzzles with materially different difficulty as if equivalent.
+Easy uses three module instances, Normal four and Hard five. Timer and strike limits remain configurable and need playtesting. Duo Normal is a suggested main competition category.
 
 ## 7. Booth display and administration
 
@@ -150,7 +133,7 @@ Statistics: games started/completed, success rate, average completion time, acti
 
 Goal: reward good performance without exhausting all physical prizes early in the event. Proposed policy: configurable inventory for stickers and Kodee plush toys; split available stock into time-window quotas (e.g. four-hour windows) with remainder distribution and carryover. Bronze/silver can be based on successful completion or score thresholds; gold can go to top eligible teams in each interval. Participation can receive digital recognition. These are proposed reward rules, not organizer-specified quantities or final thresholds.
 
-Track eligibility, pending approval and claimed status. Inventory changes and claims must be transactional and idempotent, with no negative stock or double issue. Proposed one physical reward claim per participant; nickname alone does not establish identity. Decide how to identify participants, whether prizes are per player or team, how interval winners claim later, and actual inventory with booth staff. Do not automatically award prizes for unapproved offline results.
+A team result determines reward tier and each player receives an individual claim code. The server enforces inventory, single-use claims and one physical reward per participant per event. A browser-local participant ID supports MVP claims. Confirm stock and thresholds with booth staff.
 
 ## 9. Connectivity, persistence and offline mode
 
@@ -209,7 +192,7 @@ README.md
 
 Logical flow: player UI → validated module action → engine reducer (server online / local engine offline) → snapshot and domain events → player UI, spectator, results and rewards. Server owns confirmed leaderboard and inventory. Use REST for session/admin/query operations and WebSockets for real-time snapshots/events. Proposed routes: `/`, `/play`, `/manual`, `/join/:code`, `/spectator`, `/leaderboard`, `/admin`, `/api/*`.
 
-Shared data includes session ID, action ID, module ID, revision, seed, engine version, mode, difficulty, team name, status, deadline, frozen settings, strikes and module states. Suggested event names: `session:created`, `player:joined`, `game:started`, `module:action`, `module:solved`, `game:strike`, `game:finished`, `game:snapshot`, `leaderboard:updated`, `reward:claimed`, `settings:updated`. Exact payloads and API names belong in `docs/CONTRACTS.md` or actual shared types. Role tokens distinguish Defuser, Expert and admin; spectator is read-only. Validate input and cap payload sizes; never commit credentials.
+Shared data includes session ID, action ID, module ID, revision, seed, engine version, mode, difficulty, team name, status, deadline, frozen settings, strikes and module states. Suggested event names: `session:created`, `player:joined`, `game:started`, `module:action`, `module:solved`, `game:strike`, `game:finished`, `game:snapshot`, `leaderboard:updated`, `reward:claimed`, `settings:updated`. Exact payloads and API names belong in [contracts](contracts.md) or actual shared types. Role tokens distinguish Defuser, Expert and admin; spectator is read-only. Validate input and cap payload sizes; never commit credentials.
 
 ## 11. Team ownership and task map
 
@@ -287,22 +270,22 @@ Live demo order: show booth idle/QR → play short round → show new seed and r
 | Decision / risk | Current state |
 |---|---|
 | Name, branding assets | Working title only; verify authorized asset use |
-| Exact number/layout of modules and active faces | Configurable; decide with playtests |
+| Face layout and slot placement | Tune with playtests. The round counts are three, four and five by difficulty. |
 | Extra IDE workflow modules | Backlog; desirable for brief alignment |
 | Slider ranges, steps, starting values | Must be agreed and tested for solvability |
 | Pool layout, physics constants, simultaneous capture | Must be tuned and tested |
-| Difficulty, timer, penalty, tie-break | Proposed defaults; confirm in contracts |
+| Timer and strike limits | Tune in playtests. Scoring and ranking rules are recorded in the project decisions. |
 | Reward quantity, window, claim identity, team vs individual | Must confirm with staff |
 | Local network/HTTPS and QR camera | Test early on real devices; fallback required |
 | Offline score authenticity and QR size | Known limitations; approval and bounded export |
 | Throughput and concurrent sessions | Measure; 500 attendees is event scale, not simultaneous users |
-| Actual code, branches, completed tasks, test results | Unknown when this document was created; inspect GitHub/source |
+| Engine and API contract details | Session identity, settings snapshot timing, seed type, puzzle uniqueness and deadline rejection remain open. |
 
 ## 15. Maintaining this document
 
 Use this file as product-level context, not a replacement for code or detailed API documentation. Update it through normal PR review whenever an agreed requirement, architectural decision, module behavior or release scope changes. Do not silently change accepted requirements based on an agent's assumption. Record decisions in the log below, including reason and affected tasks. Keep implementation progress factual and tied to a PR/commit or test report. If current code conflicts with a planned requirement, flag the conflict instead of assuming either is correct.
 
-Suggested companion documents: `AGENTS.md` (agent editing rules), `docs/CONTRACTS.md` (actual shared types and API), `docs/ARCHITECTURE.md` (implementation decisions), `docs/AIR_WORKFLOW.md` (evidence), and GitHub issues/task documents (work progress). This document should remain the stable starting point for new agents.
+Suggested companion documents: `AGENTS.md` (agent editing rules), `docs/contracts.md` (actual shared types and API), `docs/ARCHITECTURE.md` (implementation decisions), `docs/AIR_WORKFLOW.md` (evidence), and GitHub issues/task documents (work progress). This document should remain the stable starting point for new agents.
 
 ### Decision log
 
@@ -318,17 +301,19 @@ Suggested companion documents: `AGENTS.md` (agent editing rules), `docs/CONTRACT
 
 | Area | Status | Evidence / owner note |
 |---|---|---|
-| Skeleton and contracts | Not verified | F01 |
-| Player UI and 3D | Not verified | F02–F07 |
-| Game engine and modules | Not verified | G01–G07 |
-| Server and offline | Not verified | B01–B06 |
-| Booth/admin/rewards | Not verified | A01–A06 |
-| Acceptance tests and demo | Not verified | Team |
+| Skeleton and contracts | F01 merged. Shared integration target documented. | Initial skeleton in `412d32e`. |
+| Player UI and 3D | Route and container skeleton on main. | F02-F07 integration pending. |
+| Game engine and modules | G01 and G02 merged. G03 in local development at the last status check. | [G01 PR](https://github.com/SNTNTNTN/CodeOrXplode/pull/1), [G02 PR](https://github.com/SNTNTNTN/CodeOrXplode/pull/2) |
+| Server and offline | Server and PWA scaffolding on main. | Sessions, offline replay and QR import still pending on main. |
+| Booth/admin/rewards | Scaffolding on main. | Live integrations still pending on main. |
+| Acceptance tests and demo | Main build and test CI passed at `a9440d3`. | First integrated demo round pending. |
 
 ### Agent kickoff prompt
 
-> Read `docs/PROJECT_CONTEXT.md`, `AGENTS.md`, actual shared contracts and the assigned task. Inspect the current branch and repository before making changes. Identify relevant accepted requirements, unresolved decisions, dependency gates and permitted files. If a blocking dependency has not been merged, report it and do not implement the dependent integration; independent mocks/tests are allowed only when clearly marked. Follow the existing stack and contracts, preserve unrelated changes, implement the smallest complete solution, add relevant tests, and report actual test/build outcomes and limitations. Do not invent current implementation status or push/merge without human review. If your work changes an agreed architectural or product decision, propose a documented update with justification.
+> Read `docs/project-context.md`, `AGENTS.md`, actual shared contracts and the assigned task. Inspect the current branch and repository before making changes. Identify relevant accepted requirements, unresolved decisions, dependency gates and permitted files. If a blocking dependency has not been merged, report it and do not implement the dependent integration; independent mocks/tests are allowed only when clearly marked. Follow the existing stack and contracts, preserve unrelated changes, implement the smallest complete solution, add relevant tests, and report actual test/build outcomes and limitations. Do not invent current implementation status or push/merge without human review. If your work changes an agreed architectural or product decision, propose a documented update with justification.
 
 ### Changelog
+
+- **0.2.0** ? Recorded project decisions, the shared integration target and the remaining contract questions. Verified progress through G02 on main.
 
 - **0.1.0 — 2026-12-05:** initial consolidated context based on the organizer brief, team discussion, two module specifications and four task documents. No repository inspection or execution of project tests was performed. Clarified the G07/B04 integration gate and distinguished proposed defaults from confirmed product requirements.
