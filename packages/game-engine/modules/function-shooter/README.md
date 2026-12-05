@@ -1,26 +1,44 @@
 # Function Shooter
 
-Aim the curve at the blue target. The dashed preview covers x = 0–2.5. FIRE plots the full curve through x = 10. A shot hits when the vertical difference at the target's x-coordinate is at most 0.5.
+Aim the curve at the blue target. The dashed preview covers x = 0–2.5. SHOOT animates the full curve from x = 0 to 10. A shot hits when the vertical difference at the target's x-coordinate is at most 0.5. A miss adds a strike, and the same target and function type stay in place for the next try.
 
-## Playtest settings
+## Parameters
 
-Each parameter entry lists its inclusive range, step, and initial slider value. The sine and cosine arguments use radians.
+All ranges live in the `FUNCTIONS` config in `rules.ts`. Each entry lists its inclusive range, step and initial slider value. Sine and cosine use radians.
 
 | Function | Parameter ranges, steps, and initial values |
 | --- | --- |
-| Linear | `k` −2 to 2, 0.25, 0.5. `n` 0 to 10, 0.5, 3. |
-| Quadratic | `a` −1 to 1, 0.25, 0.5. `p` 0 to 10, 0.5, 5. `q` 0 to 10, 0.5, 3. |
-| Sine and cosine | `a` −4 to 4, 0.5, 2. `b` 0.25 to 1.5, 0.25, 0.5. `c` 0 to 10, 0.5, 3. |
-| Absolute value | `a` −2 to 2, 0.25, 1. `p` 0 to 10, 0.5, 5. `q` 0 to 10, 0.5, 3. |
+| Linear `k·x + n` | `k` −2 to 2, 0.1, 0.5. `n` 0 to 10, 0.5, 3. |
+| Quadratic `a·(x − p)² + q` | `a` −1 to 1, 0.05, 0.5, never 0. `p` 0 to 10, 0.5, 5. `q` 0 to 10, 0.5, 3. |
+| Sine and cosine `a·sin(b·x) + c` | `a` 0.5 to 4, 0.5, 2. `b` 0.2 to 2, 0.1, 0.5. `c` 0 to 10, 0.5, 3. |
+| Absolute value `a·|x − p| + q` | `a` −2 to 2, 0.1, 1, never 0. `p` 0 to 10, 0.5, 5. `q` 0 to 10, 0.5, 3. |
 
-The engine chooses the function type with G01's versioned random stream. It samples x from 5 to 10 in steps of 0.25 and evaluates the sampled curve. After 24 unsuccessful draws, it uses a fixed solvable target and a valid grid solution for the chosen type. The initial slider settings are fixed per function type.
+`getSliderValues(slider)` builds each grid as exact decimals, so `0.7` from the UI or an HTTP body matches the grid value, while a float-drifted `0.30000000000000004` does not. The UI slider moves over these values by index, so the player can never pick an off-grid value or an excluded zero.
 
-Start Vite with `npm run dev -w @codeorxplode/web -- --host 127.0.0.1` after building the shared, engine, and UI packages. Open `/src/modules/function-shooter/playtest.html` on the URL shown by Vite. Add `?seed=example` to replay a specific puzzle. Start playtest begins a local G02 round. The page shows elapsed time once the round finishes. The target completion time is 20–40 seconds.
+## Generation
+
+`generate(seed)` seeds the engine PRNG (an FNV-1a hash feeding mulberry32) and picks a function type. It samples every hidden parameter from its slider grid, picks a target x in [5, 10] rounded to 0.01 and sets the target y to the curve's value there. If y falls outside [0, 10] it resamples, so the target is always reachable with the sliders and the hidden params hit it exactly. The same seed always gives the same type, params and target. The engine registry calls `generatePuzzle(random)` with a per-module PRNG derived from the round seed.
+
+## Pure API
+
+The module index re-exports the rules, and the package exposes them as `@codeorxplode/game-engine/function-shooter`:
+
+- `evaluate(type, params, x)` returns f(x).
+- `checkHit(module, params)` compares f(targetX) with targetY using `HIT_TOLERANCE`. A difference of exactly 0.5 hits.
+- `validateShot(module, params)` returns `{ ok: true, params }` or `{ ok: false, error, param? }` with `MODULE_SOLVED`, `INVALID_PARAMS`, `MISSING_PARAM`, `UNKNOWN_PARAM`, `NOT_NUMERIC`, `OUT_OF_RANGE` or `OFF_GRID`.
+
+The public state is only `type`, `targetX`, `targetY` and `solved`. Hidden params stay in the engine `solution` and never reach an online client. Offline and practice rounds still generate the bomb from the seed on the phone.
+
+Run the tests with `npm test -w @codeorxplode/game-engine`.
+
+## Playtest
+
+Start Vite with `npm run dev -w @codeorxplode/web -- --host 127.0.0.1` after building the shared, engine and UI packages. Open `/src/modules/function-shooter/playtest.html` on the URL shown by Vite. Add `?seed=example` to replay a specific puzzle. The page shows elapsed time once the round finishes. The target completion time is 20–40 seconds.
 
 ## Integration
 
-`functionShooter` implements G01's `ModuleDefinition`. The local `createFunctionShooterRound` adapter checks the shot type against the puzzle before passing the action to G02. Use the adapter's public projection for the UI and its confirmed outcome for shot feedback. G02 owns revision checks, replay rejection, strikes, and completion.
+`functionShooter` implements G01's `ModuleDefinition`. The local `createFunctionShooterRound` adapter checks the shot type against the puzzle before passing the action to G02. G02 owns revision checks, replay rejection, strikes and completion.
 
-G02's `validateAttempt` receives the payload alone. Without the local guard, a well-formed shot for a different function type is treated as a miss. A shared production action handler needs a state-aware admissibility check before enabling this module.
+`FunctionShooter` in `apps/web/src/modules/function-shooter` takes optional `onSolved`, `onStrike` and `onShot({ type, params, hit })` callbacks. They fire once per confirmed shot, after the trajectory animation, when `outcomeKey` changes. `FunctionShooterModule` passes the attempt timestamp as that key.
 
-`getFunctionShooterManual(difficulty)` returns a G03-compatible public entry covering all five formulas. The engine build compiles this folder, and `@codeorxplode/game-engine/replay` replays it. Production registration, a public package export, and the shared manual catalog require coordination with Engine, Frontend and Backend owners.
+`getFunctionShooterManual(difficulty)` returns a G03-compatible public entry covering all five formulas. See `HANDOFF.md` for the server-side follow-up.

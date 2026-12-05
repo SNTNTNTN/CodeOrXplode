@@ -11,6 +11,7 @@ const GAME = createFunctionShooterRound(SEED, 'function-shooter-playtest');
 function Playtest() {
   const [round, setRound] = useState(GAME.initialRound);
   const [outcome, setOutcome] = useState<ShotOutcome>();
+  const [shotCount, setShotCount] = useState(0);
   const state = GAME.getPublicState(round);
 
   return (
@@ -22,7 +23,8 @@ function Playtest() {
       ) : state && (
         <>
           <p>Strikes {round.strikes} / {round.settings.maxStrikes}</p>
-          <FunctionShooter publicState={state} outcome={outcome} disabled={round.status !== 'playing'}
+          <FunctionShooter publicState={state} outcome={outcome} outcomeKey={shotCount} disabled={round.status !== 'playing'}
+            onShot={(report) => console.info('shot', report)}
             onAction={(payload) => {
               const { sessionId, revision } = round.snapshot;
               const result = GAME.submitShot(round, {
@@ -30,6 +32,7 @@ function Playtest() {
               }, Date.now());
               setRound(result.round);
               setOutcome(result.outcome);
+              setShotCount((count) => count + 1);
             }} />
           {(round.status === 'solved' || round.status === 'failed') && (
             <p role="status">

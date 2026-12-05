@@ -12,6 +12,7 @@ export function FunctionShooterModule({ publicState, onAction, lastAttempt, pend
       publicState={state}
       onAction={onAction}
       outcome={lastAttempt?.outcome}
+      outcomeKey={lastAttempt?.at}
       pending={pending}
       disabled={disabled}
     />
