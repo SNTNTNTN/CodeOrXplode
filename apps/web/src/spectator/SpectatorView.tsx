@@ -671,6 +671,7 @@ export function SpectatorView({
                 timerText={cubeTimerText}
                 activeCount={activePlayerCount}
                 shakeKey={strikeFlash?.key ?? 0}
+                latestShot={latestModuleEvent?.publicShot}
               />
             </div>
           </div>

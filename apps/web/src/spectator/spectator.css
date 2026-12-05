@@ -1,33 +1,5 @@
 @import './jetbrains-brand.css';
 
-@keyframes jbCubeOrbit {
-  0% {
-    transform: rotateX(-20deg) rotateY(-28deg);
-  }
-  25% {
-    transform: rotateX(-14deg) rotateY(62deg);
-  }
-  50% {
-    transform: rotateX(-24deg) rotateY(152deg);
-  }
-  75% {
-    transform: rotateX(-16deg) rotateY(242deg);
-  }
-  100% {
-    transform: rotateX(-20deg) rotateY(332deg);
-  }
-}
-
-@keyframes jbCubeHover {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-9px);
-  }
-}
-
 @keyframes jbCubeStrikeShake {
   0%,
   100% {
@@ -62,16 +34,6 @@
   }
 }
 
-@keyframes jbCoreBreathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.16);
-  }
-}
-
 @keyframes spectatorLivePulse {
   0%,
   100% {
@@ -79,18 +41,6 @@
   }
   50% {
     opacity: 0.35;
-  }
-}
-
-@keyframes spectatorCriticalPulse {
-  0%,
-  100% {
-    opacity: 0.72;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.05);
   }
 }
 
@@ -124,13 +74,11 @@
 
 .spectator-shell {
   --stage-accent: #087cfa;
-  --stage-aura-inner: rgba(8, 124, 250, 0.24);
-  --stage-aura-outer: rgba(8, 124, 250, 0.04);
   --stage-timer-color: #ffffff;
   --rule-color: #24242a;
   --font-editorial: var(--jb-font-display);
   --font-tabular: var(--jb-font-mono);
-  --cube-size: clamp(240px, 31vh, 360px);
+  --cube-size: clamp(320px, 47vh, 510px);
   --cube-half: calc(var(--cube-size) / 2);
 
   position: fixed;
@@ -154,37 +102,27 @@
 
 .spectator-mode-idle {
   --stage-accent: #087cfa;
-  --stage-aura-inner: rgba(8, 124, 250, 0.22);
-  --stage-aura-outer: rgba(107, 87, 255, 0.06);
   --stage-timer-color: #ffffff;
 }
 
 .spectator-mode-playing {
   --stage-accent: #087cfa;
-  --stage-aura-inner: rgba(8, 124, 250, 0.26);
-  --stage-aura-outer: rgba(107, 87, 255, 0.07);
   --stage-timer-color: #ffffff;
 }
 
 .spectator-mode-caution {
   --stage-accent: #ff9419;
-  --stage-aura-inner: rgba(255, 148, 25, 0.24);
-  --stage-aura-outer: rgba(255, 148, 25, 0.04);
   --stage-timer-color: #ff9419;
 }
 
 .spectator-mode-critical,
 .spectator-mode-failed {
   --stage-accent: #ff021d;
-  --stage-aura-inner: rgba(255, 2, 29, 0.3);
-  --stage-aura-outer: rgba(255, 2, 29, 0.05);
   --stage-timer-color: #ff2e42;
 }
 
 .spectator-mode-solved {
   --stage-accent: #21d789;
-  --stage-aura-inner: rgba(33, 215, 137, 0.24);
-  --stage-aura-outer: rgba(33, 215, 137, 0.05);
   --stage-timer-color: #21d789;
 }
 
@@ -305,15 +243,17 @@
 .spectator-alert-banner {
   position: absolute;
   top: clamp(64px, 8vh, 80px);
-  left: 35%;
+  left: 50%;
   transform: translateX(-50%);
   z-index: 50;
-  padding: 0.45rem 1rem;
+  padding: 0.5rem 1.15rem;
+  border-radius: 6px;
   background: var(--jb-red);
   color: #ffffff;
   font-family: var(--font-tabular);
   font-size: 0.82rem;
   font-weight: 700;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
 }
 
 .spectator-workspace {
@@ -359,9 +299,9 @@
 .spectator-stage-body {
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
   align-items: center;
-  gap: clamp(1.5rem, 3.2vw, 3.5rem);
+  gap: clamp(1.25rem, 2.8vw, 3rem);
 }
 
 .spectator-bomb-zone {
@@ -378,28 +318,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(1.5rem, 2.8vh, 2.5rem);
-}
-
-.jb-bomb-aura {
-  position: absolute;
-  width: calc(var(--cube-size) * 2.05);
-  height: calc(var(--cube-size) * 2.05);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    var(--stage-aura-inner) 0%,
-    var(--stage-aura-outer) 44%,
-    rgba(0, 0, 0, 0) 68%
-  );
-  pointer-events: none;
-  z-index: 0;
-  transition: background 450ms ease;
-}
-
-.jb-bomb-critical .jb-bomb-aura,
-.jb-bomb-failed .jb-bomb-aura {
-  animation: spectatorCriticalPulse 1.15s ease-in-out infinite;
+  gap: clamp(0.65rem, 1.3vh, 1.1rem);
 }
 
 .jb-cube-shaker {
@@ -411,33 +330,31 @@
   animation: jbCubeStrikeShake 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 
-.jb-cube-scene {
+.jb-bomb-canvas-wrap {
   width: var(--cube-size);
   height: var(--cube-size);
-  perspective: 1240px;
-  animation: jbCubeHover 5s ease-in-out infinite;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.jb-cube {
+.jb-bomb-canvas {
   width: 100%;
   height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+.jb-bomb-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.jb-bomb-fallback {
   position: relative;
-  transform-style: preserve-3d;
-  animation: jbCubeOrbit 18s linear infinite;
-}
-
-.jb-bomb-caution .jb-cube {
-  animation-duration: 14s;
-}
-
-.jb-bomb-critical .jb-cube,
-.jb-bomb-failed .jb-cube {
-  animation-duration: 10s;
-}
-
-.jb-cube-face {
-  position: absolute;
-  inset: 0;
+  width: calc(var(--cube-size) * 0.72);
+  height: calc(var(--cube-size) * 0.72);
   background: linear-gradient(155deg, #24252d 0%, #121318 100%);
   border: 1.5px solid #3f414d;
   border-radius: 14px;
@@ -445,35 +362,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  backface-visibility: hidden;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-}
-
-.jb-cube-front {
-  transform: translateZ(var(--cube-half));
-}
-
-.jb-cube-back {
-  transform: rotateY(180deg) translateZ(var(--cube-half));
-}
-
-.jb-cube-right {
-  transform: rotateY(90deg) translateZ(var(--cube-half));
-}
-
-.jb-cube-left {
-  transform: rotateY(-90deg) translateZ(var(--cube-half));
-}
-
-.jb-cube-top {
-  transform: rotateX(90deg) translateZ(var(--cube-half));
-  align-items: center;
-  justify-content: center;
-}
-
-.jb-cube-bottom {
-  transform: rotateX(-90deg) translateZ(var(--cube-half));
-  background: #0b0b0e;
 }
 
 .jb-face-trim {
@@ -553,85 +442,24 @@
   background: var(--jb-green);
 }
 
-.jb-face-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.jb-dot-green {
-  background: var(--jb-green);
-}
-
-.jb-dot-orange {
-  background: var(--jb-orange);
-}
-
-.jb-dot-red {
-  background: var(--jb-red);
-}
-
-.jb-face-plot,
-.jb-face-wires {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.jb-face-meta {
-  font-family: var(--font-tabular);
-  font-size: 0.8rem;
-  color: #9b9ea8;
-  text-align: right;
-}
-
-.jb-core-ring-outer {
-  width: 54%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 2px dashed #525560;
-  display: grid;
-  place-items: center;
-}
-
-.jb-core-ring-inner {
-  width: 70%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #09090b;
-  border: 2px solid var(--stage-accent);
-  display: grid;
-  place-items: center;
-}
-
-.jb-core-center {
-  width: 44%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--jb-gradient);
-  animation: jbCoreBreathe 2.2s ease-in-out infinite;
-}
-
-.jb-face-vents {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.jb-face-vents span {
-  height: 7px;
-  border-radius: 2px;
-  background: #0b0c0f;
-  border: 1px solid #2b2d33;
-}
-
 .jb-cube-shadow {
-  width: calc(var(--cube-size) * 0.9);
-  height: 24px;
+  width: calc(var(--cube-size) * 0.74);
+  height: 22px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, var(--stage-aura-inner), rgba(0, 0, 0, 0));
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0));
   animation: jbShadowBreathe 5s ease-in-out infinite;
   z-index: 1;
+}
+
+.jb-bomb-inspect-hint {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-tabular);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #868b9c;
+  opacity: 0.85;
 }
 
 .spectator-scoreboard {
@@ -945,6 +773,14 @@
   color: var(--jb-orange);
 }
 
+.spectator-rank-row:nth-child(2):not(.spectator-rank-failed) .spectator-rank-num {
+  color: #cfd4e2;
+}
+
+.spectator-rank-row:nth-child(3):not(.spectator-rank-failed) .spectator-rank-num {
+  color: #c98653;
+}
+
 .spectator-rank-identity {
   display: flex;
   flex-direction: column;
@@ -1150,12 +986,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .jb-cube,
-  .jb-cube-scene,
   .jb-cube-shadow,
-  .jb-core-center,
   .spectator-live-dot,
-  .jb-bomb-aura,
   .spectator-feed-text {
     animation: none;
   }
