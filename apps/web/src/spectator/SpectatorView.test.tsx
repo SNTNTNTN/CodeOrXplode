@@ -1,83 +1,68 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { createMockBoothAdapter, type SpectatorSnapshot } from '../admin';
+import { createMockBoothAdapter } from '../admin';
 import { SpectatorView } from './SpectatorView';
 
 describe('SpectatorView', () => {
-  it('renders connecting state with JetBrains branding and dev mock badge', () => {
-    const html = renderToStaticMarkup(<SpectatorView adapter={createMockBoothAdapter()} />);
-    expect(html).toContain('Code or Explode');
-    expect(html).toContain('alt="JetBrains"');
-    expect(html).toContain('DEV MOCK DATA');
-    expect(html).toContain('Connecting to booth display...');
-  });
-
-  it('renders idle attract screen with QR code CTA, booth record, and top-3 preview', async () => {
+  it('renders the 3D bomb showcase, QR join code, and compact live leaderboard together', async () => {
     const adapter = createMockBoothAdapter({ nowMs: () => 1_800_000_000_000 });
-    await adapter.resetSpectator();
     const snapshot = await adapter.getSpectatorSnapshot();
-    const topThree = await adapter.getLeaderboard({ difficulty: 'normal', limit: 3 });
+    const entries = await adapter.getLeaderboard({ difficulty: 'normal' });
 
     const html = renderToStaticMarkup(
-      <SpectatorView adapter={adapter} initialSnapshot={snapshot} initialTopThree={topThree} />,
+      <SpectatorView adapter={adapter} initialSnapshot={snapshot} initialEntries={entries} />,
     );
 
-    expect(html).toContain('DEFUSE THE CODE IN 3 MINUTES');
-    expect(html).toContain('SCAN TO PLAY');
+    expect(html).toContain('alt="JetBrains"');
+    expect(html).toContain('Defuse the code in 3 minutes.');
+    expect(html).toContain('jb-cube');
+    expect(html).toContain('Scan to play');
     expect(html).toContain('/play');
-    expect(html).toContain('BOOTH RECORD');
-    expect(html).toContain('92.400 s');
-    expect(html).toContain('TOP 3 STANDINGS');
+    expect(html).toContain('Leaderboard');
+    expect(html).toContain('Time to beat');
+    expect(html).toContain('Linus');
     expect(html).toContain('Grace');
+    expect(html).toContain('Margaret');
+    expect(html).toContain('92.400 s');
+    expect(html).toContain('Defused');
+    expect(html).toContain('Exploded');
+    expect(html).toContain('1 playing now');
+    expect(html).not.toContain('Display is STALE');
+    expect(html).not.toContain('ACTIVE SOLO ROUND');
   });
 
-  it('renders active Solo HUD, critical timer under 30s, Function Shooter SVG plot, and zero manual leakage', async () => {
-    const now = 1_800_000_000_000;
-    const adapter = createMockBoothAdapter({ nowMs: () => now });
+  it('shows difficulty filters and empty-state prompt when no rounds exist for a tier', async () => {
+    const adapter = createMockBoothAdapter({ nowMs: () => 1_800_000_000_000 });
     const snapshot = await adapter.getSpectatorSnapshot();
 
-    const criticalSnapshot: SpectatorSnapshot = {
-      ...snapshot,
-      serverTimeMs: now,
-      featuredSession: snapshot.featuredSession
-        ? {
-            ...snapshot.featuredSession,
-            deadlineAtMs: now + 24_500,
-          }
-        : null,
-    };
-
     const html = renderToStaticMarkup(
-      <SpectatorView adapter={adapter} initialSnapshot={criticalSnapshot} />,
+      <SpectatorView
+        adapter={adapter}
+        initialSnapshot={snapshot}
+        initialEntries={[]}
+        initialDifficulty="hard"
+      />,
     );
 
-    expect(html).toContain('Ada');
-    expect(html).toContain('00:25');
-    expect(html).toContain('spectator-timer-critical');
-    expect(html).toContain('2 / 4');
-    expect(html).toContain('1 / 3');
-    expect(html).toContain('Validated Module Telemetry');
-    expect(html).toContain('Function Shooter');
-    expect(html).toContain('HIT · SOLVED');
-    expect(html).toContain('Public Function Shooter shot plot');
-    expect(html).not.toContain('Manual');
+    expect(html).toContain('easy');
+    expect(html).toContain('normal');
+    expect(html).toContain('hard');
+    expect(html).toContain('No completed hard rounds yet');
   });
 
-  it('renders stale/offline banner and multi-session selector when multiple rounds run', async () => {
+  it('shows offline banner accurately when disconnected', async () => {
     const adapter = createMockBoothAdapter({
       nowMs: () => 1_800_000_000_000,
       connectionState: 'offline',
     });
-    await adapter.startRound('Katherine');
     const snapshot = await adapter.getSpectatorSnapshot();
+    const entries = await adapter.getLeaderboard({ difficulty: 'normal' });
 
     const html = renderToStaticMarkup(
-      <SpectatorView adapter={adapter} initialSnapshot={snapshot} />,
+      <SpectatorView adapter={adapter} initialSnapshot={snapshot} initialEntries={entries} />,
     );
 
-    expect(html).toContain('Display is OFFLINE — showing last known state');
-    expect(html).toContain('Featured session:');
-    expect(html).toContain('Katherine (normal)');
-    expect(html).toContain('Ada (normal)');
+    expect(html).toContain('Display is OFFLINE — showing last known standings');
+    expect(html).toContain('Scan to play');
   });
 });

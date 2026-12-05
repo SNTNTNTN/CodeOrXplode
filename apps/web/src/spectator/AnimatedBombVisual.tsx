@@ -1,54 +1,97 @@
 export interface AnimatedBombVisualProps {
-  readonly mode: 'idle' | 'playing' | 'critical' | 'solved' | 'failed';
+  readonly mode?: 'idle' | 'playing' | 'critical' | 'solved' | 'failed';
   readonly strikes?: number;
   readonly maxStrikes?: number;
+  readonly activeCount?: number;
 }
 
 export function AnimatedBombVisual({
-  mode,
-  strikes = 0,
+  mode = 'idle',
+  strikes = 1,
   maxStrikes = 3,
 }: AnimatedBombVisualProps) {
   return (
-    <div className={`jb-bomb jb-bomb-${mode}`} aria-hidden="true">
-      <svg className="jb-bomb-svg" viewBox="0 0 260 220">
-        <defs>
-          <linearGradient id="jbSpectrum" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#E600FF" />
-            <stop offset="52%" stopColor="#FF021D" />
-            <stop offset="100%" stopColor="#FF9419" />
-          </linearGradient>
-        </defs>
+    <div className={`jb-bomb-stage jb-bomb-${mode}`} aria-hidden="true">
+      <div className="jb-cube-scene">
+        <div className="jb-cube">
+          <div className="jb-cube-face jb-cube-front">
+            <div className="jb-face-trim" />
+            <div className="jb-face-header">
+              <span className="jb-face-tag">TIMER</span>
+              <div className="jb-face-leds">
+                {Array.from({ length: maxStrikes }, (_, index) => (
+                  <span
+                    key={index}
+                    className={`jb-face-led ${index < strikes ? 'jb-face-led-hot' : ''}`}
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="jb-face-timer">03:00</div>
+            <div className="jb-face-bars">
+              <span className="jb-face-bar jb-face-bar-solved" />
+              <span className="jb-face-bar jb-face-bar-solved" />
+              <span className="jb-face-bar" />
+              <span className="jb-face-bar" />
+            </div>
+          </div>
 
-        <rect x="26" y="34" width="208" height="156" rx="18" fill="#19191C" stroke="#383A42" strokeWidth="3" />
-        <rect x="38" y="46" width="184" height="4" rx="2" fill="url(#jbSpectrum)" />
+          <div className="jb-cube-face jb-cube-right">
+            <div className="jb-face-header">
+              <span className="jb-face-tag">FN · SHOOT</span>
+              <span className="jb-face-dot jb-dot-green" />
+            </div>
+            <svg className="jb-face-plot" viewBox="0 0 140 84">
+              <rect width="140" height="84" rx="4" fill="#09090B" stroke="#2B2D30" />
+              <path d="M 35 0 V 84 M 70 0 V 84 M 105 0 V 84 M 0 28 H 140 M 0 56 H 140" stroke="#1E1F24" strokeWidth="1" />
+              <path d="M 10 72 Q 58 64 128 16" fill="none" stroke="#FF9419" strokeWidth="3" strokeLinecap="round" />
+              <circle cx="106" cy="29" r="5" fill="#087CFA" stroke="#FFFFFF" strokeWidth="1.5" />
+            </svg>
+            <div className="jb-face-meta">y = 0.5x + 1</div>
+          </div>
 
-        <circle className="jb-bomb-ring-outer" cx="130" cy="118" r="48" fill="none" stroke="url(#jbSpectrum)" strokeWidth="2.5" strokeDasharray="10 6" />
-        <circle className="jb-bomb-ring-inner" cx="130" cy="118" r="34" fill="#000000" stroke="#6B57FF" strokeWidth="2.5" />
-        <circle className="jb-bomb-core" cx="130" cy="118" r="16" fill="url(#jbSpectrum)" />
+          <div className="jb-cube-face jb-cube-left">
+            <div className="jb-face-header">
+              <span className="jb-face-tag">WIRES · 04</span>
+              <span className="jb-face-dot jb-dot-orange" />
+            </div>
+            <svg className="jb-face-wires" viewBox="0 0 140 94">
+              <rect x="6" y="8" width="12" height="78" rx="3" fill="#2B2D30" />
+              <rect x="122" y="8" width="12" height="78" rx="3" fill="#2B2D30" />
+              <path d="M 18 22 C 52 14, 88 30, 122 22" fill="none" stroke="#FF021D" strokeWidth="4.5" strokeLinecap="round" />
+              <path d="M 18 40 C 56 48, 84 32, 122 40" fill="none" stroke="#087CFA" strokeWidth="4.5" strokeLinecap="round" />
+              <path d="M 18 58 C 52 50, 88 66, 122 58" fill="none" stroke="#21D789" strokeWidth="4.5" strokeLinecap="round" />
+              <path d="M 18 76 C 58 84, 82 68, 122 76" fill="none" stroke="#FF9419" strokeWidth="4.5" strokeLinecap="round" />
+            </svg>
+          </div>
 
-        <rect x="44" y="64" width="46" height="24" rx="6" fill="#25262B" stroke="#383A42" />
-        <rect x="52" y="72" width="14" height="8" rx="2" fill="#087CFA" />
-        <rect x="70" y="72" width="12" height="8" rx="2" fill="#21D789" />
+          <div className="jb-cube-face jb-cube-top">
+            <div className="jb-core-ring-outer">
+              <div className="jb-core-ring-inner">
+                <div className="jb-core-center" />
+              </div>
+            </div>
+          </div>
 
-        {Array.from({ length: maxStrikes }, (_, index) => {
-          const isLit = index < strikes;
-          const x = 166 + index * 16;
-          return (
-            <circle
-              key={index}
-              cx={x}
-              cy={76}
-              r={5.5}
-              fill={isLit ? '#FF021D' : '#25262B'}
-              stroke={isLit ? '#FF9419' : '#383A42'}
-              strokeWidth="1.5"
-            />
-          );
-        })}
+          <div className="jb-cube-face jb-cube-back">
+            <div className="jb-face-header">
+              <span className="jb-face-tag">SN · JB-04</span>
+              <span className="jb-face-dot jb-dot-red" />
+            </div>
+            <div className="jb-face-vents">
+              <span />
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+            <div className="jb-face-meta">CODE OR EXPLODE</div>
+          </div>
 
-        <path d="M 44 168 H 96 M 164 168 H 216" stroke="#383A42" strokeWidth="3" strokeLinecap="round" />
-      </svg>
+          <div className="jb-cube-face jb-cube-bottom" />
+        </div>
+      </div>
+      <div className="jb-cube-shadow" />
     </div>
   );
 }

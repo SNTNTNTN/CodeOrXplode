@@ -3,9 +3,10 @@ import { buildQrMatrix } from './qr-matrix';
 
 export interface JoinQrCodeProps {
   readonly joinPath: string;
+  readonly compact?: boolean;
 }
 
-export function JoinQrCode({ joinPath }: JoinQrCodeProps) {
+export function JoinQrCode({ joinPath, compact = false }: JoinQrCodeProps) {
   const fullUrl = useMemo(() => {
     if (typeof window !== 'undefined' && window.location?.origin) {
       return `${window.location.origin}${joinPath}`;
@@ -18,7 +19,7 @@ export function JoinQrCode({ joinPath }: JoinQrCodeProps) {
   const viewSize = matrix.length + quietZone * 2;
 
   return (
-    <div className="spectator-qr-card">
+    <div className={`spectator-qr-card ${compact ? 'spectator-qr-card-compact' : ''}`}>
       <div className="spectator-qr-frame">
         <svg
           className="spectator-qr-svg"
@@ -44,7 +45,8 @@ export function JoinQrCode({ joinPath }: JoinQrCodeProps) {
         </svg>
       </div>
       <div className="spectator-qr-caption">
-        <span className="spectator-qr-label">SCAN TO PLAY</span>
+        <span className="spectator-qr-label">Scan to play</span>
+        <span className="spectator-qr-sub">Open on your phone to start a Solo round</span>
         <code className="spectator-qr-url">{fullUrl}</code>
       </div>
     </div>
