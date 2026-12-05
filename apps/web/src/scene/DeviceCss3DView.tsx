@@ -1,6 +1,7 @@
 import { THEME } from '@codeorxplode/ui';
 import type { CSSProperties } from 'react';
 import { DEVICE_FACES, FACE_LABELS, FACE_ORIENTATIONS, type DeviceFace } from './device-faces.js';
+import { BottomFacePanel } from './BottomFacePanel.js';
 import { FaceModuleGrid, StatusLed } from './FaceModuleGrid.js';
 import { conjugateQuaternion, toCssMatrix3d } from './quaternion.js';
 import type { DeviceRendererProps } from './renderer-types.js';
@@ -68,14 +69,16 @@ export function DeviceCss3DView({ layout, face, orientation, transitioning, disa
             if (candidate === face) {
               return (
                 <div key={candidate} data-device-face={candidate} style={{ ...faceBaseStyle, transform: placement, borderColor: THEME.accent }}>
-                  <FaceModuleGrid
-                    face={candidate}
-                    modules={modules}
-                    slotCount={layout.slotCount}
-                    columns={layout.columns}
-                    interactive={!disabled && !transitioning}
-                    onSelectModule={onSelectModule}
-                  />
+                  {candidate === 'bottom' && layout.serial ? <BottomFacePanel serial={layout.serial} /> : (
+                    <FaceModuleGrid
+                      face={candidate}
+                      modules={modules}
+                      slotCount={layout.slotCount}
+                      columns={layout.columns}
+                      interactive={!disabled && !transitioning}
+                      onSelectModule={onSelectModule}
+                    />
+                  )}
                 </div>
               );
             }
@@ -102,10 +105,14 @@ export function DeviceCss3DView({ layout, face, orientation, transitioning, disa
                   }}
                 >
                   <span style={{ fontWeight: 700 }}>{FACE_LABELS[candidate]}</span>
-                  <span style={{ display: 'flex', gap: 6 }}>
-                    {modules.map((module) => <StatusLed key={module.instanceId} status={module.status} />)}
-                  </span>
-                  <span style={{ color: THEME.textMuted, fontSize: 12 }}>{countSolved(modules)}/{modules.length}</span>
+                  {modules.length > 0 ? (
+                    <>
+                      <span style={{ display: 'flex', gap: 6 }}>
+                        {modules.map((module) => <StatusLed key={module.instanceId} status={module.status} />)}
+                      </span>
+                      <span style={{ color: THEME.textMuted, fontSize: 12 }}>{countSolved(modules)}/{modules.length}</span>
+                    </>
+                  ) : <span style={{ color: THEME.textMuted, fontSize: 12 }}>Serial plate</span>}
                 </button>
               );
             }

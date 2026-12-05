@@ -1,5 +1,6 @@
 import { PlayerScreen } from '@codeorxplode/ui';
 import { useMemo, useState } from 'react';
+import { readSerial } from '../../../../../packages/game-engine/modules/ide-keypad/rules.js';
 import { loadManualBook, ManualView } from '../../manual/index.js';
 import { MODULE_LABELS } from '../../modules/registry.js';
 import { DeviceScene, type ModuleStatus, type SceneRenderPreference } from '../../scene/index.js';
@@ -53,6 +54,7 @@ export function GameScreen({
   const [openInstanceId, setOpenInstanceId] = useState<string | null>(null);
   const [mountedInstanceIds, setMountedInstanceIds] = useState<readonly string[]>([]);
   const finished = view.status === 'solved' || view.status === 'failed';
+  const serial = Object.values(publicStates).map(readSerial).find((value) => value !== undefined);
   const openPlacement = finished ? undefined : placements.find((placement) => placement.instanceId === openInstanceId);
 
   const statuses = useMemo(() => Object.fromEntries(
@@ -112,6 +114,7 @@ export function GameScreen({
             placements={placements}
             statuses={statuses}
             moduleLabels={MODULE_LABELS}
+            serial={serial}
             disabled={finished}
             renderMode={renderMode}
             onSelectModule={openModule}

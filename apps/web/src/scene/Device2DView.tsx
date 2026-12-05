@@ -1,5 +1,6 @@
 import { THEME } from '@codeorxplode/ui';
 import { FACE_LABELS } from './device-faces.js';
+import { BottomFacePanel } from './BottomFacePanel.js';
 import { FaceModuleGrid } from './FaceModuleGrid.js';
 import type { DeviceRendererProps } from './renderer-types.js';
 import { countSolved } from './scene-layout.js';
@@ -29,17 +30,17 @@ export function Device2DView({ layout, face, transitioning, disabled, onSelectMo
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', fontFamily: THEME.fontMono, fontSize: 14 }}>
         <span style={{ fontWeight: 700 }}>{FACE_LABELS[face]} face</span>
-        <span style={{ color: THEME.textMuted }}>{countSolved(modules)}/{modules.length} solved</span>
+        {modules.length > 0 ? <span style={{ color: THEME.textMuted }}>{countSolved(modules)}/{modules.length} solved</span> : null}
       </div>
       <div style={{ aspectRatio: '1', width: '100%' }}>
-        <FaceModuleGrid
+        {face === 'bottom' && layout.serial ? <BottomFacePanel serial={layout.serial} /> : <FaceModuleGrid
           face={face}
           modules={modules}
           slotCount={layout.slotCount}
           columns={layout.columns}
           interactive={!disabled && !transitioning}
           onSelectModule={onSelectModule}
-        />
+        />}
       </div>
     </div>
   );

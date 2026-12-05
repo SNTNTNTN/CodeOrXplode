@@ -14,6 +14,7 @@ export interface DeviceSceneProps {
   readonly placements: readonly ScenePlacement[];
   readonly statuses?: Readonly<Record<string, ModuleStatus>>;
   readonly moduleLabels?: Readonly<Record<string, string>>;
+  readonly serial?: string;
   readonly onSelectModule: (instanceId: string) => void;
   readonly onFaceChange?: (face: DeviceFace) => void;
   readonly disabled?: boolean;
@@ -26,6 +27,7 @@ export function DeviceScene({
   placements,
   statuses,
   moduleLabels,
+  serial,
   onSelectModule,
   onFaceChange,
   disabled = false,
@@ -33,7 +35,7 @@ export function DeviceScene({
   transitionMs = DEFAULT_TRANSITION_MS,
   label = 'Device',
 }: DeviceSceneProps) {
-  const layout = useMemo(() => buildSceneLayout(placements, statuses, moduleLabels), [placements, statuses, moduleLabels]);
+  const layout = useMemo(() => buildSceneLayout(placements, statuses, moduleLabels, serial), [placements, statuses, moduleLabels, serial]);
   const [webglSupported] = useState(() => detectWebGL());
   const [reducedMotion] = useState(() => prefersReducedMotion());
   const mode = resolveRenderMode(renderMode, webglSupported);
