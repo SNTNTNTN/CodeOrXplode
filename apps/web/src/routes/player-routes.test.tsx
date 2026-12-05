@@ -72,4 +72,12 @@ describe('player routes', () => {
   it('shows a loading state for the lobby before the session arrives', () => {
     expect(renderPath('/lobby/mock-session-1?participant=p1')).toContain('Loading session');
   });
+
+  it('starts a test round on the game screen', () => {
+    const markup = renderPath('/game?seed=route-seed');
+
+    expect(markup).toContain('aria-label="Round status"');
+    expect(markup).toContain('aria-label="Solved 0 of 1"');
+    expect(markup).toContain('Test Module');
+  });
 });
