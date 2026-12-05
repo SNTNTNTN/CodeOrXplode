@@ -1,2 +1,2 @@
-// TODO: function-shooter module UI (owner: Member 2, Engine)
-export {};
+export { FunctionShooter } from './FunctionShooter.js';
+export type { FunctionShooterProps } from './FunctionShooter.js';
