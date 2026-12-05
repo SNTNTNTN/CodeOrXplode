@@ -9,3 +9,9 @@ build/
 .vscode/
 *.db
 __pycache__/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+coverage/
+*.tsbuildinfo
