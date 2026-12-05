@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatCountdownMs, formatDurationMs } from './format-ms';
-import { createMockBoothAdapter } from './mock-booth-adapter';
+import { MOCK_ADMIN_PASSWORD, createMockBoothAdapter } from './mock-booth-adapter';
 
 describe('format-ms helpers', () => {
   it('formats durations and countdowns in mm:ss', () => {
@@ -12,6 +12,56 @@ describe('format-ms helpers', () => {
 });
 
 describe('createMockBoothAdapter', () => {
+  it('enforces admin login, logout, and rate-limiting after five failed attempts', async () => {
+    let now = 1_800_000_000_000;
+    const adapter = createMockBoothAdapter({ nowMs: () => now });
+
+    expect((await adapter.getAuthState()).authenticated).toBe(false);
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const failed = await adapter.loginAdmin('wrong-password');
+      expect(failed.ok).toBe(false);
+      if (!failed.ok) {
+        expect(failed.reason).toBe('invalid');
+      }
+    }
+
+    const rateLimited = await adapter.loginAdmin(MOCK_ADMIN_PASSWORD);
+    expect(rateLimited.ok).toBe(false);
+    if (!rateLimited.ok) {
+      expect(rateLimited.reason).toBe('rate-limited');
+    }
+
+    now += 15 * 60 * 1000 + 1;
+    const success = await adapter.loginAdmin(MOCK_ADMIN_PASSWORD);
+    expect(success.ok).toBe(true);
+    expect((await adapter.getAuthState()).authenticated).toBe(true);
+
+    await adapter.logoutAdmin();
+    expect((await adapter.getAuthState()).authenticated).toBe(false);
+  });
+
+  it('supports multiple concurrent events with unique names and preserves history on close', async () => {
+    const adapter = createMockBoothAdapter({ nowMs: () => 1_800_000_000_000 });
+    const first = await adapter.getSettings();
+
+    const second = await adapter.createEvent('Day 2 Main Stage');
+    expect(second.eventId).not.toBe(first.eventId);
+    expect((await adapter.listEvents()).length).toBe(2);
+
+    await expect(adapter.createEvent('day 2 main stage')).rejects.toThrow(/already exists/i);
+
+    await adapter.selectEvent(first.eventId);
+    expect((await adapter.getSettings()).eventId).toBe(first.eventId);
+
+    await adapter.closeEvent(first.eventId);
+    const eventsAfterClose = await adapter.listEvents();
+    const closedFirst = eventsAfterClose.find((item) => item.eventId === first.eventId);
+    expect(closedFirst?.status).toBe('closed');
+    expect((await adapter.getSettings()).eventId).toBe(second.eventId);
+    expect((await adapter.getLeaderboard({ eventId: first.eventId, difficulty: 'normal' })).length).toBe(2);
+  });
+
   it('marks itself as mock and keeps module types open-ended', async () => {
     const adapter = createMockBoothAdapter({ nowMs: () => 1_800_000_000_000 });
     expect(adapter.isMock).toBe(true);
@@ -72,6 +122,39 @@ describe('createMockBoothAdapter', () => {
     expect(rows[1]?.rank).toBe(2);
     expect(rows[0]?.scoreMs).toBe(rows[1]?.scoreMs);
     expect(rows[0]!.strikes).toBeLessThan(rows[1]!.strikes);
+  });
+
+  it('updates reward policy quotas and blocks claims when window quota is exhausted', async () => {
+    const adapter = createMockBoothAdapter({ nowMs: () => 1_800_000_000_000 });
+    const updatedInventory = await adapter.updateRewardConfig({
+      eventDurationMs: 12 * 60 * 60 * 1000,
+      totalWindows: 6,
+      items: [
+        {
+          rewardId: 'rew-kodee',
+          initialStock: 6,
+          thresholdDescription: 'Top score in each 2h window',
+          enabled: true,
+        },
+        {
+          rewardId: 'rew-sticker',
+          initialStock: 60,
+          thresholdDescription: 'Solve any Solo round',
+          enabled: true,
+        },
+      ],
+    });
+
+    const kodee = updatedInventory.items.find((item) => item.rewardId === 'rew-kodee')!;
+    expect(kodee.currentWindowQuota).toBe(1);
+    expect(kodee.currentWindowRemaining).toBe(0);
+    expect(kodee.availability).toBe('unavailable');
+
+    const claims = await adapter.getRewardClaims();
+    const kodeeClaim = claims.find((claim) => claim.claimId === 'claim-1')!;
+    expect(kodeeClaim.status).toBe('unavailable');
+
+    await expect(adapter.confirmRewardClaim('claim-1')).rejects.toThrow(/exhausted/i);
   });
 
   it('enforces single-use claims, one reward per participant, and non-negative stock', async () => {
