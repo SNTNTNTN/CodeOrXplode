@@ -1,8 +1,14 @@
 import type { GameSnapshot, ModuleAction, ModuleInstance } from '@codeorxplode/shared';
+import { createPrng } from './prng.js';
 import { createRoundReducer } from './round.js';
 
+export { createPrng } from './prng.js';
 export { createRound } from './round.js';
 export type { RoundEvent, RoundSettings, RoundState } from './round.js';
+export { generateLayout } from './layout.js';
+export type { BombFace, Difficulty, LayoutConfig, ModulePlacement } from './layout.js';
+export { getManual } from './manual.js';
+export type { ManualEntry } from './manual.js';
 
 export const ENGINE_VERSION = '1.0.0';
 
@@ -47,20 +53,6 @@ export interface ModuleDefinition {
 
 export function deriveModuleSeed(seed: string, moduleId: string, engineVersion = ENGINE_VERSION): string {
   return JSON.stringify([engineVersion, seed, moduleId]);
-}
-
-export function createPrng(seed: string): () => number {
-  let state = 2166136261;
-  for (let index = 0; index < seed.length; index++) {
-    state = Math.imul(state ^ seed.charCodeAt(index), 16777619);
-  }
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let value = Math.imul(state ^ (state >>> 15), state | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 0x100000000;
-  };
 }
 
 export function createEngine(definitions: readonly ModuleDefinition[], engineVersion = ENGINE_VERSION) {
