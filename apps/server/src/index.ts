@@ -5,11 +5,20 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
 import { Server as SocketIOServer } from 'socket.io';
-import { createAdminAuth, createApiRouter, MAX_PAYLOAD_BYTES, type AdminAuthOptions } from './api/index.js';
+import { createAdminAuth, createApiRouter, createBoothRouter, MAX_PAYLOAD_BYTES, type AdminAuthOptions } from './api/index.js';
 import { checkDatabase, DEFAULT_DB_PATH, openDatabase, runMigrations, type Db } from './database/index.js';
+import { createEventService, type EventService } from './events/index.js';
+import { createLeaderboardService, type LeaderboardService } from './leaderboard/index.js';
 import { listLanAddresses } from './network.js';
 import { createOfflineResultService, createOfflineResultsRouter, type OfflineResultService } from './results/index.js';
-import { createSessionService, type SessionService, type SessionServiceOptions } from './sessions/index.js';
+import { createRewardService, type RewardService } from './rewards/index.js';
+import {
+  createSessionService,
+  DEFAULT_ROUND_SETTINGS,
+  PLAYABLE_MODULE_IDS,
+  type SessionService,
+  type SessionServiceOptions,
+} from './sessions/index.js';
 import { registerSocketHandlers } from './sockets/index.js';
 
 export const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -35,6 +44,9 @@ export interface CodeOrXplodeServer {
   db: Db;
   sessions: SessionService;
   offlineResults: OfflineResultService;
+  events: EventService;
+  rewards: RewardService;
+  leaderboard: LeaderboardService;
   close: () => Promise<void>;
 }
 
@@ -43,7 +55,20 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
   const webDist = options.webDist ?? WEB_DIST;
   const db: Db = openDatabase(options.dbPath ?? DEFAULT_DB_PATH);
   runMigrations(db);
-  const sessions = createSessionService({ db, now: options.now, roundSettings: options.roundSettings });
+  const events = createEventService({
+    db,
+    now: options.now,
+    defaults: {
+      roundSettings: { ...DEFAULT_ROUND_SETTINGS, ...options.roundSettings },
+      difficulty: 'easy',
+      activeModuleTypes: PLAYABLE_MODULE_IDS,
+      moduleCount: 3,
+    },
+  });
+  events.ensureActive();
+  const sessions = createSessionService({ db, now: options.now, roundSettings: options.roundSettings, events });
+  const rewards = createRewardService({ db, events, now: options.now });
+  const leaderboard = createLeaderboardService({ db, events });
   const adminAuth = createAdminAuth(options.admin);
   const offlineResults = createOfflineResultService({ db, now: options.now, roundSettings: options.roundSettings });
 
@@ -60,6 +85,7 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
   });
 
   app.use('/api', createOfflineResultsRouter({ offlineResults, adminAuth }));
+  app.use('/api', createBoothRouter({ events, rewards, leaderboard, adminAuth, maxPayloadBytes: MAX_PAYLOAD_BYTES }));
   app.use('/api', createApiRouter({ sessions, adminAuth }));
 
   app.use(express.static(webDist));
@@ -85,7 +111,7 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
     if (db.open) db.close();
   }
 
-  return { app, httpServer, io, db, sessions, offlineResults, close };
+  return { app, httpServer, io, db, sessions, offlineResults, events, rewards, leaderboard, close };
 }
 
 function readTlsFromEnv(env: NodeJS.ProcessEnv): TlsFiles | undefined {
