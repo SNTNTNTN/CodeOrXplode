@@ -3,10 +3,10 @@ import { ModuleContainer } from '@codeorxplode/ui';
 import type { PoolPublicState, ShotPlayback, ShotSummary } from '../../../../../packages/game-engine/modules/product-pool/index.js';
 import { STEPS_PER_SECOND } from '../../../../../packages/game-engine/modules/product-pool/physics.js';
 import {
-  BALL_RADIUS, distance, TABLE_HEIGHT, TABLE_WIDTH, type Point, type PoolShot,
+  BALL_RADIUS, distance, type Point, type PoolShot,
 } from '../../../../../packages/game-engine/modules/product-pool/table.js';
 import { shotFromPull } from './controls.js';
-import { drawTable } from './draw-table.js';
+import { drawTable, FRAME_HEIGHT, FRAME_WIDTH, RAIL_WIDTH } from './draw-table.js';
 
 export interface ProductPoolProps {
   readonly publicState: PoolPublicState;
@@ -22,10 +22,10 @@ function readPointer(event: PointerEvent<HTMLCanvasElement>) {
   const bounds = event.currentTarget.getBoundingClientRect();
   return {
     point: {
-      x: TABLE_WIDTH * (event.clientX - bounds.left) / bounds.width,
-      y: TABLE_HEIGHT * (event.clientY - bounds.top) / bounds.height,
+      x: FRAME_WIDTH * (event.clientX - bounds.left) / bounds.width - RAIL_WIDTH,
+      y: FRAME_HEIGHT * (event.clientY - bounds.top) / bounds.height - RAIL_WIDTH,
     },
-    scale: bounds.width / TABLE_WIDTH,
+    scale: bounds.width / FRAME_WIDTH,
   };
 }
 
@@ -45,9 +45,9 @@ export function ProductPool({ publicState, playback, lastShot, disabled, onActio
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
     if (!context) return;
-    context.setTransform(2, 0, 0, 2, 0, 0);
+    context.setTransform(2, 0, 0, 2, RAIL_WIDTH * 2, RAIL_WIDTH * 2);
     if (!playback) {
-      drawTable(context, publicState.balls, locked ? undefined : aim);
+      drawTable(context, publicState.balls, locked ? undefined : aim, publicState.solved);
       return;
     }
 
@@ -62,7 +62,7 @@ export function ProductPool({ publicState, playback, lastShot, disabled, onActio
     }
     animate();
     return () => cancelAnimationFrame(request);
-  }, [aim, locked, playback, publicState.balls]);
+  }, [aim, locked, playback, publicState.balls, publicState.solved]);
 
   function onPointerDown(event: PointerEvent<HTMLCanvasElement>): void {
     if (locked || drag.current || !event.isPrimary || event.button !== 0) return;
@@ -111,7 +111,7 @@ export function ProductPool({ publicState, playback, lastShot, disabled, onActio
           </span>
         </>
       } status={status}
-      stageAspectRatio={TABLE_WIDTH / TABLE_HEIGHT}
+      stageAspectRatio={FRAME_WIDTH / FRAME_HEIGHT}
       controls={<p style={{ margin: 0 }}>Pull back from JB, then release to shoot. Release near JB to cancel.</p>}>
       <canvas
         ref={canvas}
@@ -119,8 +119,8 @@ export function ProductPool({ publicState, playback, lastShot, disabled, onActio
         aria-label="Product Pool table"
         aria-busy={Boolean(playback)}
         aria-disabled={locked}
-        width={TABLE_WIDTH * 2}
-        height={TABLE_HEIGHT * 2}
+        width={FRAME_WIDTH * 2}
+        height={FRAME_HEIGHT * 2}
         style={{ width: '100%', height: '100%', touchAction: 'none', cursor: locked ? 'default' : 'crosshair' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
