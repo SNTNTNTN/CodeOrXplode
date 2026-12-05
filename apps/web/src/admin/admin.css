@@ -1,0 +1,243 @@
+.booth-shell {
+  min-height: 100vh;
+  padding: 1.5rem;
+  background: #14161a;
+  color: #e6eaf2;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.booth-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #2b303a;
+}
+
+.booth-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.booth-mock-banner {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: #422b08;
+  border: 1px solid #f59e0b;
+  color: #fde68a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.booth-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.booth-tab {
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  border: 1px solid #2f3542;
+  background: #1c2028;
+  color: #cbd5e1;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.booth-tab-active {
+  background: #ff6b2b;
+  border-color: #ff6b2b;
+  color: #14161a;
+}
+
+.booth-section {
+  background: #1c2028;
+  border: 1px solid #2b303a;
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.booth-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.booth-section h2,
+.booth-section h3 {
+  margin: 0 0 0.75rem;
+}
+
+.booth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.booth-btn {
+  padding: 0.55rem 0.95rem;
+  border-radius: 8px;
+  border: 1px solid #3c4352;
+  background: #252b36;
+  color: #e6eaf2;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.booth-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.booth-btn-primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.booth-btn-danger {
+  background: #7f1d1d;
+  border-color: #ef4444;
+  color: #fee2e2;
+}
+
+.booth-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.25rem;
+}
+
+.booth-card {
+  background: #14161a;
+  border: 1px solid #2b303a;
+  border-radius: 10px;
+  padding: 0.9rem;
+}
+
+.booth-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.booth-kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.6rem;
+  margin: 0.6rem 0 0;
+}
+
+.booth-kv dt {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.booth-kv dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+}
+
+.booth-pill,
+.booth-badge,
+.booth-status {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.booth-pill {
+  background: #252b36;
+  color: #cbd5e1;
+}
+
+.booth-badge-gold {
+  background: #422b08;
+  color: #fde68a;
+}
+
+.booth-badge-silver {
+  background: #1e293b;
+  color: #cbd5e1;
+}
+
+.booth-status-pending {
+  background: #422b08;
+  color: #fde68a;
+}
+
+.booth-status-eligible {
+  background: #172554;
+  color: #93c5fd;
+}
+
+.booth-status-claimed,
+.booth-status-approved {
+  background: #064e3b;
+  color: #6ee7b7;
+}
+
+.booth-status-rejected,
+.booth-status-unavailable,
+.booth-status-duplicate {
+  background: #450a0a;
+  color: #fca5a5;
+}
+
+.booth-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.booth-table th,
+.booth-table td {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid #2b303a;
+}
+
+.booth-table th {
+  color: #94a3b8;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.booth-error {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #450a0a;
+  border: 1px solid #ef4444;
+  color: #fecaca;
+}
+
+.booth-muted {
+  color: #94a3b8;
+}
+
+.booth-module-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

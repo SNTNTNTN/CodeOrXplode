@@ -1,2 +1,2 @@
-// TODO: spectator (owner: Member 4, Booth)
-export {};
+export { SpectatorView } from './SpectatorView';
+export type { SpectatorViewProps } from './SpectatorView';

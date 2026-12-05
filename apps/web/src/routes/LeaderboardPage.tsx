@@ -1,4 +1,5 @@
-// TODO: placeholder
+import { LeaderboardView } from '../leaderboard';
+
 export function LeaderboardPage() {
-  return <h1>Leaderboard</h1>;
+  return <LeaderboardView />;
 }

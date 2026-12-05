@@ -1,2 +1,2 @@
-// TODO: leaderboard (owner: Member 4, Booth)
-export {};
+export { LeaderboardView } from './LeaderboardView';
+export type { LeaderboardViewProps } from './LeaderboardView';

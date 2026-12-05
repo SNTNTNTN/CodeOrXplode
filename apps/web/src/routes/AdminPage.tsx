@@ -1,4 +1,5 @@
-// TODO: placeholder
+import { AdminView } from '../admin';
+
 export function AdminPage() {
-  return <h1>Admin</h1>;
+  return <AdminView />;
 }

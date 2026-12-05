@@ -1,0 +1,113 @@
+.leaderboard-shell {
+  min-height: 100vh;
+  padding: 1.5rem;
+  background: #14161a;
+  color: #e6eaf2;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.leaderboard-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.leaderboard-header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.leaderboard-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.leaderboard-filter {
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  border: 1px solid #2f3542;
+  background: #1c2028;
+  color: #cbd5e1;
+  font-weight: 600;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.leaderboard-filter-active {
+  background: #ff6b2b;
+  border-color: #ff6b2b;
+  color: #14161a;
+}
+
+.leaderboard-card {
+  background: #1c2028;
+  border: 1px solid #2b303a;
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.leaderboard-table th,
+.leaderboard-table td {
+  text-align: left;
+  padding: 0.75rem 0.85rem;
+  border-bottom: 1px solid #2b303a;
+}
+
+.leaderboard-table th {
+  color: #94a3b8;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.leaderboard-rank {
+  font-weight: 800;
+  color: #fbbf24;
+}
+
+.leaderboard-score {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.leaderboard-mock-badge {
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: #422b08;
+  border: 1px solid #f59e0b;
+  color: #fde68a;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.leaderboard-source {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: #252b36;
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.leaderboard-muted {
+  color: #94a3b8;
+}
+
+.leaderboard-error {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #450a0a;
+  border: 1px solid #ef4444;
+  color: #fecaca;
+}

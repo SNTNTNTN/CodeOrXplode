@@ -1,4 +1,5 @@
-// TODO: placeholder
+import { SpectatorView } from '../spectator';
+
 export function SpectatorPage() {
-  return <h1>Spectator</h1>;
+  return <SpectatorView />;
 }
