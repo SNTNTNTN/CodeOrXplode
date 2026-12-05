@@ -11,11 +11,14 @@ export interface ModuleOverlayProps {
   readonly pending: boolean;
   readonly disabled: boolean;
   readonly hidden: boolean;
+  readonly remainingMs?: number;
   readonly onAction: (payload: unknown) => void;
   readonly onBack: () => void;
 }
 
-export function ModuleOverlay({ moduleId, publicState, solved, lastAttempt, pending, disabled, hidden, onAction, onBack }: ModuleOverlayProps) {
+export function ModuleOverlay({
+  moduleId, publicState, solved, lastAttempt, pending, disabled, hidden, remainingMs, onAction, onBack,
+}: ModuleOverlayProps) {
   const registration = moduleRegistry[moduleId];
   const ModuleView = registration?.View;
   const label = registration?.label ?? formatModuleLabel(moduleId);
@@ -32,7 +35,14 @@ export function ModuleOverlay({ moduleId, publicState, solved, lastAttempt, pend
         {solved ? <span style={{ color: THEME.success, fontFamily: THEME.fontMono }}>✓ Solved</span> : null}
       </header>
       {ModuleView && publicState !== undefined ? (
-        <ModuleView publicState={publicState} onAction={onAction} lastAttempt={lastAttempt} pending={pending} disabled={disabled} />
+        <ModuleView
+          publicState={publicState}
+          onAction={onAction}
+          lastAttempt={lastAttempt}
+          pending={pending}
+          disabled={disabled}
+          remainingMs={remainingMs}
+        />
       ) : (
         <p role="alert" style={{ margin: 0 }}>This module is not available on this device.</p>
       )}

@@ -1,4 +1,4 @@
-import type { EngineAction, EngineSnapshot } from './index.js';
+import type { AttemptContext, EngineAction, EngineSnapshot } from './index.js';
 
 export interface RoundSettings {
   readonly durationMs: number;
@@ -78,7 +78,7 @@ function finishRound(round: ActiveRound, endedAt: number, reason: FinishedRound[
 }
 
 export function createRoundReducer(
-  evaluate: (snapshot: EngineSnapshot, action: EngineAction) => AttemptResult | undefined,
+  evaluate: (snapshot: EngineSnapshot, action: EngineAction, context: AttemptContext) => AttemptResult | undefined,
   getSolvedModuleIds: (snapshot: EngineSnapshot) => readonly string[],
 ) {
   return function reduceRound(round: RoundState, event: RoundEvent): RoundState {
@@ -105,7 +105,7 @@ export function createRoundReducer(
         round.actionIds.includes(action.actionId) || round.solvedModuleIds.includes(action.moduleId)) {
       return round;
     }
-    const result = evaluate(round.snapshot, action);
+    const result = evaluate(round.snapshot, action, { remainingMs: round.deadline - event.now });
     if (!result) {
       return round;
     }
