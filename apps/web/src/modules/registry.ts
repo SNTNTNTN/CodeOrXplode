@@ -1,3 +1,12 @@
-// Module registry: maps moduleId -> module UI implementation.
-// TODO: define registry entries (owner: Member 2, Engine)
-export const moduleRegistry: Record<string, unknown> = {};
+import type { StateValue } from '@codeorxplode/game-engine';
+import type { ComponentType } from 'react';
+import { TestModule } from './test-module/index.js';
+
+export interface ModuleViewProps {
+  readonly publicState: StateValue;
+  readonly onAction: (payload: unknown) => void;
+}
+
+export const moduleRegistry: Readonly<Partial<Record<string, ComponentType<ModuleViewProps>>>> = {
+  'test-module': TestModule,
+};
