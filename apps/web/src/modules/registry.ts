@@ -2,6 +2,7 @@ import type { StateValue } from '@codeorxplode/game-engine';
 import type { ComponentType } from 'react';
 import { FunctionShooterModule } from './function-shooter/FunctionShooterModule.js';
 import { IdeInspectionModule } from './ide-inspection/IdeInspectionModule.js';
+import { IdeKeypadModule } from './ide-keypad/IdeKeypadModule.js';
 import { LetterLockModule } from './letter-lock/LetterLockModule.js';
 import { getPoolSettleMs } from './product-pool/pool-playback.js';
 import { ProductPoolModule } from './product-pool/ProductPoolModule.js';
@@ -33,12 +34,13 @@ export interface ModuleRegistration {
 export const moduleRegistry: Readonly<Partial<Record<string, ModuleRegistration>>> = {
   'function-shooter': { label: 'Function Shooter', View: FunctionShooterModule },
   'ide-inspection': { label: 'IDE Inspection', View: IdeInspectionModule },
+  'ide-keypad': { label: 'IDE Keypad', View: IdeKeypadModule },
   'letter-lock': { label: 'Letter Lock', View: LetterLockModule },
   'product-pool': { label: 'Product Pool', View: ProductPoolModule, getSettleMs: getPoolSettleMs },
   'test-module': { label: 'Test Module', View: TestModule },
 };
 
-export const GAME_MODULE_IDS: readonly string[] = ['function-shooter', 'ide-inspection', 'letter-lock', 'product-pool'];
+export const GAME_MODULE_IDS: readonly string[] = ['function-shooter', 'ide-inspection', 'ide-keypad', 'letter-lock', 'product-pool'];
 
 export const MODULE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(moduleRegistry).flatMap(([moduleId, registration]) => (registration ? [[moduleId, registration.label]] : [])),

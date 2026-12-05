@@ -62,9 +62,9 @@ export function getFaceForKey(faces: readonly DeviceFace[], current: DeviceFace,
     case 'ArrowLeft':
       return getAdjacentFace(faces, current, -1);
     case 'ArrowUp':
-      return faces.includes('top') ? 'top' : null;
+      return faces.includes('top') ? 'top' : current === 'bottom' ? getAdjacentFace(faces, current, 1) : null;
     case 'ArrowDown':
-      return faces.includes('bottom') ? 'bottom' : null;
+      return faces.includes('bottom') ? 'bottom' : current === 'top' ? getAdjacentFace(faces, current, 1) : null;
     default:
       return null;
   }

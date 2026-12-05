@@ -49,7 +49,7 @@ export function FaceNavigationControls({ layout, face, disabled, onSelectFace }:
               type="button"
               data-face={candidate}
               aria-pressed={selected}
-              aria-label={`${FACE_LABELS[candidate]} face, ${countSolved(modules)} of ${modules.length} solved`}
+              aria-label={modules.length > 0 ? `${FACE_LABELS[candidate]} face, ${countSolved(modules)} of ${modules.length} solved` : `${FACE_LABELS[candidate]} face`}
               disabled={disabled}
               onClick={() => onSelectFace(candidate)}
               style={{
@@ -61,9 +61,11 @@ export function FaceNavigationControls({ layout, face, disabled, onSelectFace }:
               }}
             >
               {FACE_LABELS[candidate]}
-              <span style={{ marginLeft: 6, fontFamily: THEME.fontMono, color: THEME.textMuted }}>
-                {countSolved(modules)}/{modules.length}
-              </span>
+              {modules.length > 0 ? (
+                <span style={{ marginLeft: 6, fontFamily: THEME.fontMono, color: THEME.textMuted }}>
+                  {countSolved(modules)}/{modules.length}
+                </span>
+              ) : null}
             </button>
           );
         })}
