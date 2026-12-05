@@ -64,6 +64,15 @@ export function createOfflineResultsRouter({ offlineResults, adminAuth }: Offlin
     }),
   );
 
+  router.post(
+    '/offline/results',
+    json,
+    handle((req, res) => {
+      const { result, duplicate } = offlineResults.importResult(body(req).payload);
+      res.status(duplicate ? 200 : 201).json({ result, duplicate });
+    }),
+  );
+
   router.get(
     '/admin/offline-results',
     requireAdmin,
