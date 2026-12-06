@@ -77,19 +77,18 @@ The current modules are `code-output`, `function-shooter`, `hold-button`, `ide-i
 
 ## How we work
 
-The game was built by a team of four, and each member owns a set of folders:
+The game was built by a team of three. The work is split into four ownership areas, and every folder belongs to one of them:
 
 ```mermaid
 flowchart LR
-  m1["👤 Member 1 · Frontend<br/>game, scene, routes, manual, ui"]
-  m2["👤 Member 2 · Engine<br/>game-engine, modules"]
-  m3["👤 Member 3 · Backend<br/>server, offline, deployment"]
-  m4["👤 Member 4 · Booth<br/>admin, leaderboard, spectator, demo"]
+  team(["👥 Team of three"])
+  fe["🎨 Frontend<br/>game, scene, routes, manual, ui"]
+  en["⚙️ Engine<br/>game-engine, modules"]
+  be["🗄️ Backend<br/>server, offline, deployment"]
+  bo["🏁 Booth<br/>admin, leaderboard, spectator, demo"]
   shared(["packages/shared<br/>whole-team agreement"])
-  m1 --- shared
-  m2 --- shared
-  m3 --- shared
-  m4 --- shared
+  team --> fe & en & be & bo
+  fe & en & be & bo --- shared
 ```
 
 The ownership table and the rules for humans and AI agents are in [AGENTS.md](./AGENTS.md). In short:
