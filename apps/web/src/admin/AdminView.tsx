@@ -267,7 +267,7 @@ export function AdminView({
         </div>
 
         <div className="booth-inline-actions">
-          {adapter.isMock ? (
+          {!import.meta.env.PROD && adapter.isMock ? (
             <span className="booth-mock-banner">DEV MOCK DATA</span>
           ) : (
             <span className="booth-live-banner">LIVE API</span>

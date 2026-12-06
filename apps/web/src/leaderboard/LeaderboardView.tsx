@@ -95,7 +95,7 @@ export function LeaderboardView({
         </div>
 
         <div className="leaderboard-header-actions">
-          {adapter.isMock ? (
+          {!import.meta.env.PROD && adapter.isMock ? (
             <span className="leaderboard-mock-badge">DEV MOCK DATA</span>
           ) : (
             <span className="leaderboard-live-badge">LIVE</span>

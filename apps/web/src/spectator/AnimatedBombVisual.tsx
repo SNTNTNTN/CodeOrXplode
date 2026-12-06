@@ -88,8 +88,10 @@ export function AnimatedBombVisual({
     });
   }, [mode, timerText, strikes, safeMaxStrikes, solvedModules, safeTotalModules, shakeKey, latestShot]);
 
+  const allowInspectDrag = !import.meta.env.PROD;
+
   function handlePointerDown(event: PointerEvent<HTMLCanvasElement>) {
-    if (!sceneRef.current || !event.isPrimary || event.button !== 0) {
+    if (!allowInspectDrag || !sceneRef.current || !event.isPrimary || event.button !== 0) {
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -160,17 +162,19 @@ export function AnimatedBombVisual({
           <div className="jb-bomb-canvas-wrap">
             <canvas
               ref={canvasRef}
-              className={`jb-bomb-canvas ${isDragging ? 'is-dragging' : ''}`}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
+              className={`jb-bomb-canvas ${allowInspectDrag ? 'is-interactive' : ''} ${
+                isDragging ? 'is-dragging' : ''
+              }`}
+              onPointerDown={allowInspectDrag ? handlePointerDown : undefined}
+              onPointerMove={allowInspectDrag ? handlePointerMove : undefined}
+              onPointerUp={allowInspectDrag ? handlePointerUp : undefined}
+              onPointerCancel={allowInspectDrag ? handlePointerUp : undefined}
             />
           </div>
         )}
       </div>
       <div className="jb-cube-shadow" />
-      {!webglFailed ? (
+      {!import.meta.env.PROD && !webglFailed ? (
         <span className="jb-bomb-inspect-hint">DRAG TO INSPECT · 3D</span>
       ) : null}
     </div>

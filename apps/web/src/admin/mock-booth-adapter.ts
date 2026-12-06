@@ -1131,5 +1131,3 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     },
   };
 }
-
-export const defaultBoothAdapter: BoothAdapter = createMockBoothAdapter();

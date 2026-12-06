@@ -47,7 +47,7 @@ export function JoinQrCode({
 
   const shortUrl = useMemo(() => formatShortDisplayUrl(fullUrl), [fullUrl]);
   const matrix = useMemo(() => buildQrMatrix(fullUrl), [fullUrl]);
-  const quietZone = 4;
+  const quietZone = variant === 'sidebar' ? 0 : 4;
   const viewSize = matrix.length + quietZone * 2;
 
   if (variant === 'sidebar') {
@@ -77,10 +77,6 @@ export function JoinQrCode({
               ),
             )}
           </svg>
-        </div>
-        <div className="spectator-qr-monolith-copy">
-          <span className="spectator-qr-monolith-cta">SCAN TO DEFUSE NOW</span>
-          <code className="spectator-qr-monolith-url">{shortUrl}</code>
         </div>
       </div>
     );
