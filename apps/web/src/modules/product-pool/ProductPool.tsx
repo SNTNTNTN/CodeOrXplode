@@ -6,7 +6,7 @@ import {
   BALL_RADIUS, distance, type Point, type PoolShot,
 } from '../../../../../packages/game-engine/modules/product-pool/table.js';
 import { shotFromPull } from './controls.js';
-import { drawTable, FRAME_HEIGHT, FRAME_WIDTH, RAIL_WIDTH } from './draw-table.js';
+import { BALL_LOGOS_LOADED, drawTable, FRAME_HEIGHT, FRAME_WIDTH, RAIL_WIDTH } from './draw-table.js';
 
 export interface ProductPoolProps {
   readonly publicState: PoolPublicState;
@@ -33,6 +33,7 @@ export function ProductPool({ publicState, playback, lastShot, disabled, onActio
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
   const [aim, setAim] = useState<PoolShot>();
+  const [logosLoaded, setLogosLoaded] = useState(false);
   const locked = Boolean(playback || disabled || publicState.solved);
 
   useEffect(() => {
@@ -41,6 +42,16 @@ export function ProductPool({ publicState, playback, lastShot, disabled, onActio
       setAim(undefined);
     }
   }, [locked]);
+
+  useEffect(() => {
+    let mounted = true;
+    void BALL_LOGOS_LOADED.then(() => {
+      if (mounted) setLogosLoaded(true);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
@@ -62,7 +73,7 @@ export function ProductPool({ publicState, playback, lastShot, disabled, onActio
     }
     animate();
     return () => cancelAnimationFrame(request);
-  }, [aim, locked, playback, publicState.balls, publicState.solved]);
+  }, [aim, locked, logosLoaded, playback, publicState.balls, publicState.solved]);
 
   function onPointerDown(event: PointerEvent<HTMLCanvasElement>): void {
     if (locked || drag.current || !event.isPrimary || event.button !== 0) return;
@@ -93,7 +104,7 @@ export function ProductPool({ publicState, playback, lastShot, disabled, onActio
     if (shot) onAction(shot);
   }
 
-  let status = 'Aim from JB';
+  let status = 'Aim from the cue ball';
   if (lastShot) {
     const label = lastShot.solved ? (lastShot.strike ? 'Solved · strike added' : 'Target potted')
       : lastShot.strike ? 'Wrong product · strike added' : 'No product potted';

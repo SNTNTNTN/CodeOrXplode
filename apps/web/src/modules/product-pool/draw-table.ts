@@ -1,6 +1,7 @@
 import { THEME } from '@codeorxplode/ui';
 import type { ProductCode } from '../../../../../packages/game-engine/modules/product-pool/questions.js';
 import { traceAim } from '../../../../../packages/game-engine/modules/product-pool/raycast.js';
+import { PRODUCT_IMAGES, type ProductImageId } from '../jetbrains-logo/product-images.js';
 import {
   BALL_RADIUS, POCKET_RADIUS, POCKETS, TABLE_HEIGHT, TABLE_WIDTH, type Ball, type Point, type PoolShot,
 } from '../../../../../packages/game-engine/modules/product-pool/table.js';
@@ -14,6 +15,21 @@ const COLORS: Record<ProductCode, string> = {
   DG: '#d6338a', TC: '#e2bd17', RD: '#d63a2f', GO: '#0e9c97',
 };
 const STRIPED: ReadonlySet<ProductCode> = new Set(['DG', 'TC', 'RD', 'GO']);
+const LOGO_PRODUCTS: Readonly<Partial<Record<ProductCode, ProductImageId>>> = {
+  IJ: 'intellij', PC: 'pycharm', WS: 'webstorm', CL: 'clion', DG: 'datagrip', RD: 'rider', GO: 'goland',
+};
+const LOGO_SIZE = BALL_RADIUS * 1.5;
+const BALL_LOGOS = new Map(
+  Object.entries(LOGO_PRODUCTS).map(([code, product]) => {
+    const image = new Image();
+    image.src = PRODUCT_IMAGES[product];
+    return [code, image] as const;
+  }),
+);
+
+export const BALL_LOGOS_LOADED = Promise.all(
+  [...BALL_LOGOS.values()].map((image) => image.decode().catch(() => undefined)),
+).then(() => undefined);
 const BALL_WHITE = '#f6f3e8';
 const BALL_INK = '#1b1b1f';
 const SURFACE_CENTER = '#18322e';
@@ -289,9 +305,14 @@ function drawBallBody(context: CanvasRenderingContext2D, ball: Ball): void {
 
 function drawBallLabel(context: CanvasRenderingContext2D, ball: Ball): void {
   if (ball.id === 'JB') return;
-  circle(context, ball, BALL_RADIUS * 0.8);
+  circle(context, ball, BALL_RADIUS * (BALL_LOGOS.has(ball.id) ? 0.9 : 0.8));
   context.fillStyle = BALL_WHITE;
   context.fill();
+  const logo = BALL_LOGOS.get(ball.id);
+  if (logo?.complete && logo.naturalWidth > 0) {
+    context.drawImage(logo, ball.x - LOGO_SIZE / 2, ball.y - LOGO_SIZE / 2, LOGO_SIZE, LOGO_SIZE);
+    return;
+  }
   context.font = '800 17px system-ui, sans-serif';
   context.fillStyle = BALL_INK;
   context.fillText(ball.id, ball.x, ball.y + 0.5);
