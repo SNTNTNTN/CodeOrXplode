@@ -18,6 +18,8 @@ import type {
   RewardPolicyUpdate,
   SpectatorSessionSummary,
 } from './booth-contract';
+import { subscribeAdminAuthChanges } from './admin-session-storage';
+import { buildSpectatorEventPath } from './event-query';
 import { defaultBoothAdapter } from './live-booth-adapter';
 import { RewardsOverview } from './rewards';
 import { EventStatsPanel } from './stats';
@@ -103,25 +105,34 @@ export function AdminView({
 
   useEffect(() => {
     let active = true;
-    adapter
-      .getAuthState()
-      .then((nextAuth) => {
-        if (!active) {
-          return;
-        }
-        setAuthState(nextAuth);
-        if (nextAuth.authenticated) {
-          void loadAll();
-        }
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          setErrorMessage(error instanceof Error ? error.message : 'Failed to check admin auth');
-        }
-      });
+    let wasAuthenticated = false;
+
+    const refreshAuth = () => {
+      adapter
+        .getAuthState()
+        .then((nextAuth) => {
+          if (!active) {
+            return;
+          }
+          setAuthState(nextAuth);
+          if (nextAuth.authenticated && !wasAuthenticated) {
+            void loadAll();
+          }
+          wasAuthenticated = nextAuth.authenticated;
+        })
+        .catch((error: unknown) => {
+          if (active) {
+            setErrorMessage(error instanceof Error ? error.message : 'Failed to check admin auth');
+          }
+        });
+    };
+
+    refreshAuth();
+    const unsubscribe = subscribeAdminAuthChanges(refreshAuth);
 
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [adapter, loadAll]);
 
@@ -277,6 +288,14 @@ export function AdminView({
           ) : (
             <span className="booth-live-banner">LIVE API</span>
           )}
+          <a
+            className="booth-btn"
+            href={settings ? buildSpectatorEventPath(settings.eventId) : '/spectator'}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open Spectator
+          </a>
           <button type="button" className="booth-btn" onClick={() => void handleLogout()}>
             Sign Out
           </button>

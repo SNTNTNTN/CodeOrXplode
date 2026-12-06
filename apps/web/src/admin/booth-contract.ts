@@ -258,6 +258,7 @@ export type SpectatorListener = (snapshot: SpectatorSnapshot) => void;
 export interface BoothAdapter {
   readonly isMock: boolean;
   getAuthState(): Promise<AdminAuthState>;
+  verifyAdminSession(): Promise<boolean>;
   loginAdmin(password: string): Promise<AdminLoginResult>;
   logoutAdmin(): Promise<void>;
   listEvents(): Promise<readonly EventSummary[]>;

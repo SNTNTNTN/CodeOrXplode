@@ -54,6 +54,7 @@ export {
   readEventIdFromLocation,
   writeEventIdToLocation,
 } from './event-query';
+export { subscribeAdminAuthChanges } from './admin-session-storage';
 export { useDevNavToggle } from './useDevNavToggle';
 export { formatCountdownMs, formatDurationMs } from './format-ms';
 export {

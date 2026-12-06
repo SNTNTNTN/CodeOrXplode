@@ -1,0 +1,88 @@
+@import '../theme/jetbrains-brand.css';
+
+body:has(.not-found-shell) {
+  margin: 0;
+  background: var(--jb-black);
+}
+
+.not-found-shell,
+.not-found-shell * {
+  box-sizing: border-box;
+}
+
+.not-found-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--jb-black);
+  color: var(--jb-text);
+  font-family: var(--jb-font-display);
+}
+
+.not-found-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px clamp(16px, 5vw, 32px);
+  border-bottom: 1px solid var(--jb-rule);
+}
+
+.not-found-logo {
+  height: 20px;
+  width: auto;
+  display: block;
+}
+
+.not-found-rule {
+  width: 1px;
+  height: 18px;
+  background: var(--jb-border);
+}
+
+.not-found-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.not-found-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 5vw, 32px);
+}
+
+.not-found-code {
+  margin: 0;
+  font-family: var(--jb-font-mono);
+  font-size: clamp(5rem, 28vw, 11rem);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  background: var(--jb-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.not-found-heading {
+  margin: 0;
+  font-size: clamp(1.6rem, 6vw, 2.4rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.not-found-copy {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--jb-text-subtle);
+}

@@ -31,6 +31,7 @@ import {
   validateNewEventName,
   validateRewardPolicyUpdate,
 } from './settings-validation';
+import { readStoredAdminToken, writeStoredAdminToken } from './admin-session-storage';
 import { PLAYER_PATHS } from '../game/player-paths';
 
 interface StoredResult {
@@ -78,10 +79,12 @@ export interface MockBoothOptions {
   readonly connectionState?: ConnectionState;
   readonly adminPassword?: string;
   readonly initialAuthenticated?: boolean;
+  readonly storageKey?: string;
 }
 
 export const MOCK_ADMIN_PASSWORD = 'booth-admin';
 
+const DEFAULT_MOCK_TOKEN_STORAGE_KEY = 'codeorxplode.mock.admin.token';
 const TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -212,8 +215,15 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
   const nowMs = options.nowMs ?? (() => Date.now());
   const connectionState: ConnectionState = options.connectionState ?? 'live';
   const adminPassword = options.adminPassword ?? MOCK_ADMIN_PASSWORD;
+  const storageKey = options.storageKey ?? DEFAULT_MOCK_TOKEN_STORAGE_KEY;
+  const persistAuthInBrowser =
+    options.nowMs === undefined && options.initialAuthenticated === undefined;
 
-  let authExpiresAtMs: number | null = options.initialAuthenticated ? nowMs() + TOKEN_TTL_MS : null;
+  let authExpiresAtMs: number | null = options.initialAuthenticated
+    ? nowMs() + TOKEN_TTL_MS
+    : persistAuthInBrowser
+      ? readStoredAdminToken(storageKey)?.expiresAtMs ?? null
+      : null;
   let failedLoginCount = 0;
   let firstFailedLoginAtMs: number | null = null;
 
@@ -573,15 +583,26 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     isMock: true,
 
     async getAuthState(): Promise<AdminAuthState> {
+      if (persistAuthInBrowser) {
+        authExpiresAtMs = readStoredAdminToken(storageKey)?.expiresAtMs ?? null;
+      }
       const authenticated = authExpiresAtMs !== null && authExpiresAtMs > nowMs();
       if (!authenticated) {
         authExpiresAtMs = null;
+        if (persistAuthInBrowser) {
+          writeStoredAdminToken(storageKey, null);
+        }
       }
       return {
         authenticated,
         expiresAtMs: authExpiresAtMs,
         mockPasswordHint: adminPassword,
       };
+    },
+
+    async verifyAdminSession(): Promise<boolean> {
+      const state = await this.getAuthState();
+      return state.authenticated;
     },
 
     async loginAdmin(password): Promise<AdminLoginResult> {
@@ -604,9 +625,13 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         failedLoginCount = 0;
         firstFailedLoginAtMs = null;
         authExpiresAtMs = now + TOKEN_TTL_MS;
+        const token = `mock-admin-token-${now}`;
+        if (persistAuthInBrowser) {
+          writeStoredAdminToken(storageKey, { token, expiresAtMs: authExpiresAtMs });
+        }
         return {
           ok: true,
-          token: `mock-admin-token-${now}`,
+          token,
           expiresAtMs: authExpiresAtMs,
         };
       }
@@ -624,6 +649,9 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
 
     async logoutAdmin() {
       authExpiresAtMs = null;
+      if (persistAuthInBrowser) {
+        writeStoredAdminToken(storageKey, null);
+      }
     },
 
     async listEvents() {
