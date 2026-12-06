@@ -117,12 +117,8 @@ body:has(.start-screen) {
   color: var(--jb-text-label);
 }
 
-.start-screen-warning {
-  color: var(--jb-orange);
-}
-
 .start-screen-headline {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: clamp(2rem, 10.5vw, 3rem);
   font-weight: 900;
   line-height: 0.96;
@@ -151,6 +147,7 @@ body:has(.start-screen) {
 }
 
 .start-screen-timer-colon {
+  color: var(--jb-red);
   animation: startScreenColonBlink 1s steps(1, end) infinite;
 }
 

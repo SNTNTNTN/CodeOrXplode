@@ -18,9 +18,6 @@ export function StartScreen() {
 
       <div className="start-screen-column">
         <section className="start-screen-section start-screen-hero" aria-labelledby="start-title">
-          <p className="start-screen-label">
-            <span className="start-screen-warning" aria-hidden="true">⚠</span> device.kt — 1 critical problem
-          </p>
           <h1 id="start-title" className="start-screen-headline">
             Can you defuse the bomb?
           </h1>
