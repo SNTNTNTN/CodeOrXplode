@@ -8,6 +8,7 @@ import { IdeKeypadModule } from './ide-keypad/IdeKeypadModule.js';
 import { LetterLockModule } from './letter-lock/LetterLockModule.js';
 import { getPoolSettleMs } from './product-pool/pool-playback.js';
 import { ProductPoolModule } from './product-pool/ProductPoolModule.js';
+import { TechQuestionsModule } from './tech-questions/TechQuestionsModule.js';
 import { TestModule } from './test-module/index.js';
 
 export type ModuleOutcome = 'hit' | 'miss' | 'rejected';
@@ -42,10 +43,11 @@ export const moduleRegistry: Readonly<Partial<Record<string, ModuleRegistration>
   'ide-keypad': { label: 'IDE Keypad', View: IdeKeypadModule },
   'letter-lock': { label: 'Letter Lock', View: LetterLockModule },
   'product-pool': { label: 'Product Pool', View: ProductPoolModule, getSettleMs: getPoolSettleMs },
+  'tech-questions': { label: 'Tech Questions', View: TechQuestionsModule },
   'test-module': { label: 'Test Module', View: TestModule },
 };
 
-export const GAME_MODULE_IDS: readonly string[] = ['code-output', 'function-shooter', 'hold-button', 'ide-inspection', 'ide-keypad', 'letter-lock', 'product-pool'];
+export const GAME_MODULE_IDS: readonly string[] = ['code-output', 'function-shooter', 'hold-button', 'ide-inspection', 'ide-keypad', 'letter-lock', 'product-pool', 'tech-questions'];
 
 export const MODULE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(moduleRegistry).flatMap(([moduleId, registration]) => (registration ? [[moduleId, registration.label]] : [])),
