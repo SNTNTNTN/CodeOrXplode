@@ -718,6 +718,7 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           nickname: playerName,
+          eventId: settings.eventId,
           difficulty: toServerDifficulty(settings.difficulty),
         }),
       });

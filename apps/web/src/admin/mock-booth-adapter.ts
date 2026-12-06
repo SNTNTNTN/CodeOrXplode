@@ -32,7 +32,7 @@ import {
   validateRewardPolicyUpdate,
 } from './settings-validation';
 import { readStoredAdminToken, writeStoredAdminToken } from './admin-session-storage';
-import { PLAYER_PATHS } from '../game/player-paths';
+import { buildEventPlayPath } from '../game/player-paths';
 
 interface StoredResult {
   readonly resultId: string;
@@ -527,7 +527,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     return {
       eventId: target.summary.eventId,
       eventName: target.settings.eventName,
-      joinPath: PLAYER_PATHS.start,
+      joinPath: buildEventPlayPath(target.summary.eventId),
       serverTimeMs: nowMs(),
       connectionState,
       featuredSessionId: featured?.sessionId ?? null,

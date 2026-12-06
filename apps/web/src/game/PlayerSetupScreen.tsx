@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { syncPendingOfflineResults } from '../offline/index.js';
 import { MockAdapterNotice } from './MockAdapterNotice.js';
 import { JOIN_CODE_LENGTH, NICKNAME_MAX_LENGTH } from './player-input.js';
-import { PLAYER_PATHS, type GameNavigationState } from './player-paths.js';
+import { buildEventPath, PLAYER_PATHS, type GameNavigationState } from './player-paths.js';
 import { PlayerShell } from './PlayerShell.js';
 import {
   createSetupForm,
@@ -47,10 +47,12 @@ function SetupField({ label, hint, error, className, ...rest }: SetupFieldProps)
 }
 
 export interface PlayerSetupScreenProps {
+  readonly eventId: string;
+  readonly eventName?: string;
   readonly initialJoinCode?: string;
 }
 
-export function PlayerSetupScreen({ initialJoinCode }: PlayerSetupScreenProps) {
+export function PlayerSetupScreen({ eventId, eventName, initialJoinCode }: PlayerSetupScreenProps) {
   const adapter = useSessionAdapter();
   const navigate = useNavigate();
   const [form, setForm] = useState<SetupForm>(() => createSetupForm(initialJoinCode));
@@ -91,10 +93,10 @@ export function PlayerSetupScreen({ initialJoinCode }: PlayerSetupScreenProps) {
     try {
       if (validation.request.kind === 'create') {
         const state: GameNavigationState = { fresh: true, nickname: validation.request.nickname };
-        navigate(PLAYER_PATHS.game, { state });
+        navigate(buildEventPath(PLAYER_PATHS.game, eventId), { state });
         return;
       }
-      navigate(await submitSetupRequest(adapter, validation.request));
+      navigate(await submitSetupRequest(adapter, validation.request, eventId));
     } catch (error) {
       setSubmitError(error instanceof SessionAdapterError ? error.message : 'Could not reach the game session. Try again.');
       setSubmitting(false);
@@ -104,6 +106,7 @@ export function PlayerSetupScreen({ initialJoinCode }: PlayerSetupScreenProps) {
   return (
     <PlayerShell>
       <section className="player-section player-setup-hero" aria-labelledby="setup-title">
+        {eventName ? <p className="player-label">{eventName}</p> : null}
         <h1 id="setup-title" className="player-setup-headline">New round</h1>
         <p className="player-setup-subline">Tell the device who is defusing it.</p>
         <MockAdapterNotice adapter={adapter} />
@@ -143,7 +146,7 @@ export function PlayerSetupScreen({ initialJoinCode }: PlayerSetupScreenProps) {
           <button type="submit" className="player-button" disabled={submitting}>
             {submitting ? 'Connecting…' : getSubmitLabel(form)}
           </button>
-          <Link to={PLAYER_PATHS.start} className="player-button player-button-secondary">
+          <Link to={buildEventPath(PLAYER_PATHS.start, eventId)} className="player-button player-button-secondary">
             Back
           </Link>
         </div>

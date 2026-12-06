@@ -29,6 +29,7 @@ export interface SessionOfflineAction {
 
 export interface SessionView {
   readonly sessionId: string;
+  readonly eventId?: string | null;
   readonly nickname: string;
   readonly difficulty: Difficulty;
   readonly status: SessionViewStatus;
@@ -70,7 +71,7 @@ export class SessionApiError extends Error {
 }
 
 export interface SessionApi {
-  create(nickname: string): Promise<CreatedSession>;
+  create(nickname: string, eventId: string): Promise<CreatedSession>;
   start(sessionId: string, token: string): Promise<SessionView>;
   get(sessionId: string, token: string): Promise<SessionView>;
   sendAction(sessionId: string, token: string, action: ServerActionRequest): Promise<ActionResponse>;
@@ -105,7 +106,8 @@ async function request<T>(fetchImpl: typeof fetch, path: string, init: RequestIn
 export function createSessionApi(fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)): SessionApi {
   const sessionPath = (sessionId: string) => `${SESSIONS_PATH}/${encodeURIComponent(sessionId)}`;
   return {
-    create: (nickname) => request<CreatedSession>(fetchImpl, SESSIONS_PATH, { method: 'POST', body: JSON.stringify({ nickname }) }),
+    create: (nickname, eventId) =>
+      request<CreatedSession>(fetchImpl, SESSIONS_PATH, { method: 'POST', body: JSON.stringify({ nickname, eventId }) }),
     async start(sessionId, token) {
       const body = await request<{ session: SessionView }>(fetchImpl, `${sessionPath(sessionId)}/start`, { method: 'POST', body: '{}' }, token);
       return body.session;

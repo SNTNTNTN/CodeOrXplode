@@ -4,11 +4,12 @@ import { Link, useNavigate } from 'react-router';
 import { findParticipant } from './lobby-state.js';
 import { LobbyView } from './LobbyView.js';
 import { MockAdapterNotice } from './MockAdapterNotice.js';
-import { PLAYER_PATHS, type GameNavigationState } from './player-paths.js';
+import { buildEventPath, PLAYER_PATHS, type GameNavigationState } from './player-paths.js';
 import { useSessionAdapter } from './session/SessionAdapterProvider.js';
 import { SessionAdapterError, type PlayerSession } from './session/session-types.js';
 
 export interface LobbyScreenProps {
+  readonly eventId: string;
   readonly sessionId: string;
   readonly participantId: string | null;
 }
@@ -22,7 +23,7 @@ function describeError(error: unknown): string {
   return error instanceof SessionAdapterError ? error.message : 'Could not reach the game session. Try again.';
 }
 
-export function LobbyScreen({ sessionId, participantId }: LobbyScreenProps) {
+export function LobbyScreen({ eventId, sessionId, participantId }: LobbyScreenProps) {
   const adapter = useSessionAdapter();
   const navigate = useNavigate();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
@@ -67,7 +68,11 @@ export function LobbyScreen({ sessionId, participantId }: LobbyScreenProps) {
         <p role={state.kind === 'missing' ? 'alert' : 'status'} style={{ margin: 0 }}>
           {state.kind === 'missing' ? state.message : 'Loading session…'}
         </p>
-        {state.kind === 'missing' ? <Link to={PLAYER_PATHS.setup} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>Start a new round</Link> : null}
+        {state.kind === 'missing' ? (
+          <Link to={buildEventPath(PLAYER_PATHS.setup, eventId)} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>
+            Start a new round
+          </Link>
+        ) : null}
       </PlayerScreen>
     );
   }
@@ -78,6 +83,7 @@ export function LobbyScreen({ sessionId, participantId }: LobbyScreenProps) {
     <PlayerScreen title="Round setup" subtitle="Get everyone ready, then start the timer.">
       <MockAdapterNotice adapter={adapter} />
       <LobbyView
+        eventId={eventId}
         session={state.session}
         participantId={participantId}
         busy={busy}
@@ -92,7 +98,7 @@ export function LobbyScreen({ sessionId, participantId }: LobbyScreenProps) {
             void runAction(() => adapter.startRound(sessionId, viewer.participantId)).then((session) => {
               if (session?.status === 'started') {
                 const state: GameNavigationState = { fresh: true, nickname: viewer.nickname };
-                navigate(PLAYER_PATHS.game, { state });
+                navigate(buildEventPath(PLAYER_PATHS.game, eventId), { state });
               }
             });
           }

@@ -87,7 +87,7 @@ export function createServer(options: ServerOptions = {}): CodeOrXplodeServer {
   const rewards = createRewardService({ db, events, now: options.now });
   const leaderboard = createLeaderboardService({ db, events });
   const adminAuth = createAdminAuth(options.admin);
-  const offlineResults = createOfflineResultService({ db, now: options.now, roundSettings: options.roundSettings });
+  const offlineResults = createOfflineResultService({ db, now: options.now, roundSettings: options.roundSettings, events });
 
   const app = express();
   app.disable('x-powered-by');

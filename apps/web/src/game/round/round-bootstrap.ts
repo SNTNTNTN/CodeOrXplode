@@ -54,6 +54,7 @@ export type RoundSource = OnlineRoundSource | OfflineRoundSource;
 export interface BootstrapOptions {
   readonly storage: OfflineStorage;
   readonly api: SessionApi;
+  readonly eventId: string;
   readonly nickname: string;
   readonly fresh: boolean;
   readonly practiceSeed: string | null;
@@ -68,6 +69,10 @@ export function parseReplayModuleId(value: string | null): ReplayModuleId | null
 
 function toDifficulty(value: string): Difficulty {
   return DIFFICULTIES.find((difficulty) => difficulty === value) ?? TEST_ROUND_DIFFICULTY;
+}
+
+function ticketMatchesEvent(ticket: OfflineTicket, eventId: string): boolean {
+  return ticket.eventId === eventId;
 }
 
 async function onlineSource(options: BootstrapOptions, stored: StoredOnlineRound, ticketRequest: Promise<void> | null): Promise<OnlineRoundSource> {
@@ -102,13 +107,19 @@ async function offlineSource(storage: OfflineStorage, record: OfflineRound): Pro
 }
 
 async function resumeOnline(options: BootstrapOptions): Promise<OnlineRoundSource | null> {
-  const { storage, api, clock = Date.now } = options;
+  const { storage, api, eventId, clock = Date.now } = options;
   const stored = await storage.loadConfig<StoredOnlineRound>(ACTIVE_ONLINE_ROUND_KEY);
   if (!stored) {
     return null;
   }
+  if (stored.session.eventId && stored.session.eventId !== eventId) {
+    return null;
+  }
   try {
     let session = await api.get(stored.sessionId, stored.token);
+    if (session.eventId && session.eventId !== eventId) {
+      return null;
+    }
     if (session.status === 'waiting') {
       session = await api.start(stored.sessionId, stored.token);
     }
@@ -124,10 +135,17 @@ async function resumeOnline(options: BootstrapOptions): Promise<OnlineRoundSourc
   }
 }
 
-async function resumeOffline(storage: OfflineStorage, clock: () => number): Promise<OfflineRoundSource | null> {
+async function resumeOffline(storage: OfflineStorage, eventId: string, clock: () => number): Promise<OfflineRoundSource | null> {
   try {
     const record = await resumeActiveOfflineRound(storage, clock());
-    return record ? offlineSource(storage, record) : null;
+    if (!record) {
+      return null;
+    }
+    const ticket = await loadOfflineTicket(storage);
+    if (ticket && ticket.sessionId === record.sessionId && !ticketMatchesEvent(ticket, eventId)) {
+      return null;
+    }
+    return offlineSource(storage, record);
   } catch (error) {
     if (error instanceof OfflineEngineVersionError) {
       await storage.saveConfig(ACTIVE_ROUND_KEY, undefined);
@@ -138,21 +156,25 @@ async function resumeOffline(storage: OfflineStorage, clock: () => number): Prom
 }
 
 async function requestTicketIfMissing(options: BootstrapOptions): Promise<void> {
-  const { storage, nickname, offlineModuleId } = options;
+  const { storage, nickname, eventId, offlineModuleId } = options;
   const existing = await loadOfflineTicket(storage);
-  if (existing && (offlineModuleId === null || existing.moduleId === offlineModuleId)) {
+  if (existing && ticketMatchesEvent(existing, eventId) && (offlineModuleId === null || existing.moduleId === offlineModuleId)) {
     const played = await storage.loadRound(existing.sessionId);
     if (!played) {
       return;
     }
   }
-  const ticket = await requestOfflineTicket({ nickname, ...(offlineModuleId ? { moduleId: offlineModuleId } : {}) });
+  const ticket = await requestOfflineTicket({
+    nickname,
+    eventId,
+    ...(offlineModuleId ? { moduleId: offlineModuleId } : {}),
+  });
   await saveOfflineTicket(storage, ticket);
 }
 
 async function startOnline(options: BootstrapOptions): Promise<OnlineRoundSource> {
-  const { storage, api, nickname, clock = Date.now } = options;
-  const created = await api.create(nickname);
+  const { storage, api, nickname, eventId, clock = Date.now } = options;
+  const created = await api.create(nickname, eventId);
   const session = await api.start(created.sessionId, created.playerToken);
   const stored: StoredOnlineRound = { sessionId: created.sessionId, token: created.playerToken, session, receivedAt: clock() };
   await saveActiveOnlineRound(storage, stored);
@@ -197,13 +219,13 @@ async function startPractice(options: BootstrapOptions, seed: string): Promise<O
 }
 
 export async function bootstrapRound(options: BootstrapOptions): Promise<RoundSource> {
-  const { storage, clock = Date.now } = options;
+  const { storage, eventId, clock = Date.now } = options;
   if (options.practiceSeed) {
     await storage.saveConfig(ACTIVE_ONLINE_ROUND_KEY, undefined);
     return startPractice(options, options.practiceSeed);
   }
   if (!options.fresh) {
-    const resumed = (await resumeOnline(options)) ?? (await resumeOffline(storage, clock));
+    const resumed = (await resumeOnline(options)) ?? (await resumeOffline(storage, eventId, clock));
     if (resumed) {
       return resumed;
     }
@@ -211,9 +233,12 @@ export async function bootstrapRound(options: BootstrapOptions): Promise<RoundSo
   await clearActiveRounds(storage);
   try {
     return await startOnline(options);
-  } catch {
+  } catch (error) {
+    if (error instanceof SessionApiError && !error.unreachable) {
+      throw error;
+    }
     const ticket = await loadOfflineTicket(storage);
-    if (ticket && (options.offlineModuleId === null || ticket.moduleId === options.offlineModuleId)) {
+    if (ticket && ticketMatchesEvent(ticket, eventId) && (options.offlineModuleId === null || ticket.moduleId === options.offlineModuleId)) {
       return startTicketRound(options, ticket);
     }
     return startPractice(options, options.createSeed());

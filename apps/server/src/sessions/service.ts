@@ -440,14 +440,35 @@ export function createSessionService(options: SessionServiceOptions) {
     return session;
   }
 
-  function create(input: { nickname?: unknown; participantId?: unknown; difficulty?: unknown }): CreatedSession {
+  function resolveCreateEvent(eventId: unknown) {
+    if (!options.events) return undefined;
+    if (eventId === undefined || eventId === null || (typeof eventId === 'string' && eventId.trim() === '')) {
+      throw new SessionError('INVALID_INPUT', 'eventId is required');
+    }
+    if (typeof eventId !== 'string') {
+      throw new SessionError('INVALID_INPUT', 'eventId must be a string');
+    }
+    let id: number;
+    try {
+      id = options.events.resolveStrictEventId(eventId.trim());
+    } catch {
+      throw new SessionError('NOT_FOUND', 'Event not found');
+    }
+    const event = options.events.getById(id);
+    if (event.status !== 'active') {
+      throw new SessionError('NOT_ACCEPTING', 'This event has ended');
+    }
+    if (!event.settings.acceptingSessions) {
+      throw new SessionError('NOT_ACCEPTING', 'The booth is not accepting new rounds right now');
+    }
+    return event;
+  }
+
+  function create(input: { nickname?: unknown; participantId?: unknown; difficulty?: unknown; eventId?: unknown }): CreatedSession {
     const nickname = requireString(input.nickname, 'nickname', MAX_NICKNAME_LENGTH);
     const participantId =
       input.participantId === undefined ? null : requireString(input.participantId, 'participantId', MAX_ID_LENGTH);
-    const event = options.events?.getActive();
-    if (event && !event.settings.acceptingSessions) {
-      throw new SessionError('NOT_ACCEPTING', 'The booth is not accepting new rounds right now');
-    }
+    const event = resolveCreateEvent(input.eventId);
     const difficulty = parseDifficulty(input.difficulty, event?.settings.difficulty ?? 'easy');
     const settings: SessionSettings = event ? toRoundSettings(event.settings) : baseSettings;
     const sessionId = randomUUID();

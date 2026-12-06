@@ -59,8 +59,8 @@ export function createOfflineResultsRouter({ offlineResults, adminAuth }: Offlin
     '/offline/tickets',
     json,
     handle((req, res) => {
-      const { nickname, participantId, moduleId, difficulty } = body(req);
-      res.status(201).json({ ticket: offlineResults.issueTicket({ nickname, participantId, moduleId, difficulty }) });
+      const { nickname, participantId, moduleId, difficulty, eventId } = body(req);
+      res.status(201).json({ ticket: offlineResults.issueTicket({ nickname, participantId, moduleId, difficulty, eventId }) });
     }),
   );
 

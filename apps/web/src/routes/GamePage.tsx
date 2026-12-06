@@ -5,6 +5,7 @@ import {
   createSessionApi,
   OFFLINE_MODULE_PARAM,
   parseReplayModuleId,
+  PlayerEventGate,
   readGameNavigationState,
   RoundGameScreen,
   RoundLoading,
@@ -12,7 +13,7 @@ import {
   useRoundSource,
 } from '../game/index.js';
 
-export function GamePage() {
+function EventGameContent({ eventId }: { readonly eventId: string }) {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -20,6 +21,7 @@ export function GamePage() {
     const navigation = readGameNavigationState(location.state);
     return {
       api: createSessionApi(),
+      eventId,
       nickname: navigation.nickname,
       fresh: navigation.fresh,
       practiceSeed: searchParams.get(SEED_PARAM)?.trim() || null,
@@ -36,6 +38,14 @@ export function GamePage() {
   }, [location, navigate]);
 
   return state.status === 'ready'
-    ? <RoundGameScreen source={state.source} />
+    ? <RoundGameScreen eventId={eventId} source={state.source} />
     : <RoundLoading message={state.status === 'error' ? state.message : null} />;
+}
+
+export function GamePage() {
+  return (
+    <PlayerEventGate allowPaused>
+      {(event) => <EventGameContent key={event.eventId} eventId={event.eventId} />}
+    </PlayerEventGate>
+  );
 }
