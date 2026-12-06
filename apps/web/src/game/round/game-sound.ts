@@ -1,4 +1,4 @@
-export type GameSoundCue = 'hit' | 'strike' | 'solved' | 'win' | 'loss';
+export type GameSoundCue = 'hit' | 'strike' | 'solved' | 'defused' | 'exploded';
 
 interface Tone {
   readonly frequencyHz: number;
@@ -7,7 +7,13 @@ interface Tone {
   readonly wave: OscillatorType;
 }
 
-export const SOUND_CUES: Readonly<Record<GameSoundCue, readonly Tone[]>> = {
+type SoundRenderer = (context: AudioContext, startAt: number) => void;
+
+const PEAK_GAIN = 0.08;
+const EXPLOSION_GAIN = 0.5;
+const SILENT_GAIN = 0.0001;
+
+export const TONE_CUES: Readonly<Record<'hit' | 'strike' | 'solved', readonly Tone[]>> = {
   hit: [{ frequencyHz: 660, durationMs: 80, delayMs: 0, wave: 'square' }],
   strike: [
     { frequencyHz: 180, durationMs: 160, delayMs: 0, wave: 'sawtooth' },
@@ -17,20 +23,107 @@ export const SOUND_CUES: Readonly<Record<GameSoundCue, readonly Tone[]>> = {
     { frequencyHz: 523, durationMs: 90, delayMs: 0, wave: 'triangle' },
     { frequencyHz: 784, durationMs: 140, delayMs: 90, wave: 'triangle' },
   ],
-  win: [
-    { frequencyHz: 523, durationMs: 120, delayMs: 0, wave: 'triangle' },
-    { frequencyHz: 659, durationMs: 120, delayMs: 120, wave: 'triangle' },
-    { frequencyHz: 1047, durationMs: 260, delayMs: 240, wave: 'triangle' },
-  ],
-  loss: [
-    { frequencyHz: 220, durationMs: 300, delayMs: 0, wave: 'sawtooth' },
-    { frequencyHz: 82, durationMs: 600, delayMs: 260, wave: 'sawtooth' },
-  ],
+};
+
+const DEFUSED_CHIME: readonly Tone[] = [
+  { frequencyHz: 659, durationMs: 160, delayMs: 450, wave: 'triangle' },
+  { frequencyHz: 880, durationMs: 160, delayMs: 570, wave: 'triangle' },
+  { frequencyHz: 1319, durationMs: 600, delayMs: 690, wave: 'triangle' },
+];
+
+function playTones(context: AudioContext, startAt: number, tones: readonly Tone[]): void {
+  for (const tone of tones) {
+    const toneStart = startAt + tone.delayMs / 1000;
+    const toneStop = toneStart + tone.durationMs / 1000;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = tone.wave;
+    oscillator.frequency.setValueAtTime(tone.frequencyHz, toneStart);
+    gain.gain.setValueAtTime(PEAK_GAIN, toneStart);
+    gain.gain.exponentialRampToValueAtTime(SILENT_GAIN, toneStop);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(toneStart);
+    oscillator.stop(toneStop);
+  }
+}
+
+function createNoiseSource(context: AudioContext, durationS: number): AudioBufferSourceNode {
+  const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * durationS), context.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let index = 0; index < samples.length; index += 1) {
+    samples[index] = Math.random() * 2 - 1;
+  }
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  return source;
+}
+
+function playExplosion(context: AudioContext, startAt: number): void {
+  const blastDurationS = 2.2;
+  const noise = createNoiseSource(context, blastDurationS);
+  const filter = context.createBiquadFilter();
+  const blastGain = context.createGain();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(4000, startAt);
+  filter.frequency.exponentialRampToValueAtTime(60, startAt + blastDurationS);
+  blastGain.gain.setValueAtTime(SILENT_GAIN, startAt);
+  blastGain.gain.exponentialRampToValueAtTime(EXPLOSION_GAIN, startAt + 0.01);
+  blastGain.gain.exponentialRampToValueAtTime(SILENT_GAIN, startAt + blastDurationS);
+  noise.connect(filter).connect(blastGain).connect(context.destination);
+  noise.start(startAt);
+  noise.stop(startAt + blastDurationS);
+
+  const thumpDurationS = 1;
+  const thump = context.createOscillator();
+  const thumpGain = context.createGain();
+  thump.type = 'sine';
+  thump.frequency.setValueAtTime(120, startAt);
+  thump.frequency.exponentialRampToValueAtTime(30, startAt + 0.6);
+  thumpGain.gain.setValueAtTime(EXPLOSION_GAIN, startAt);
+  thumpGain.gain.exponentialRampToValueAtTime(SILENT_GAIN, startAt + thumpDurationS);
+  thump.connect(thumpGain).connect(context.destination);
+  thump.start(startAt);
+  thump.stop(startAt + thumpDurationS);
+}
+
+function playDefused(context: AudioContext, startAt: number): void {
+  const snipDurationS = 0.04;
+  const snip = createNoiseSource(context, snipDurationS);
+  const snipFilter = context.createBiquadFilter();
+  const snipGain = context.createGain();
+  snipFilter.type = 'highpass';
+  snipFilter.frequency.setValueAtTime(2500, startAt);
+  snipGain.gain.setValueAtTime(0.25, startAt);
+  snipGain.gain.exponentialRampToValueAtTime(SILENT_GAIN, startAt + snipDurationS);
+  snip.connect(snipFilter).connect(snipGain).connect(context.destination);
+  snip.start(startAt);
+  snip.stop(startAt + snipDurationS);
+
+  const powerDownStart = startAt + 0.06;
+  const powerDownStop = powerDownStart + 0.35;
+  const powerDown = context.createOscillator();
+  const powerDownGain = context.createGain();
+  powerDown.type = 'sine';
+  powerDown.frequency.setValueAtTime(880, powerDownStart);
+  powerDown.frequency.exponentialRampToValueAtTime(220, powerDownStop);
+  powerDownGain.gain.setValueAtTime(PEAK_GAIN, powerDownStart);
+  powerDownGain.gain.exponentialRampToValueAtTime(SILENT_GAIN, powerDownStop);
+  powerDown.connect(powerDownGain).connect(context.destination);
+  powerDown.start(powerDownStart);
+  powerDown.stop(powerDownStop);
+
+  playTones(context, startAt, DEFUSED_CHIME);
+}
+
+const SOUND_RENDERERS: Readonly<Record<GameSoundCue, SoundRenderer>> = {
+  hit: (context, startAt) => playTones(context, startAt, TONE_CUES.hit),
+  strike: (context, startAt) => playTones(context, startAt, TONE_CUES.strike),
+  solved: (context, startAt) => playTones(context, startAt, TONE_CUES.solved),
+  defused: playDefused,
+  exploded: playExplosion,
 };
 
 export const MUTE_STORAGE_KEY = 'codeorxplode:muted';
-
-const PEAK_GAIN = 0.08;
 
 export interface GameSoundPlayer {
   play(cue: GameSoundCue): void;
@@ -59,19 +152,7 @@ export function createGameSoundPlayer(createContext = getAudioContextConstructor
         if (context.state === 'suspended') {
           void context.resume();
         }
-        for (const tone of SOUND_CUES[cue]) {
-          const startAt = context.currentTime + tone.delayMs / 1000;
-          const stopAt = startAt + tone.durationMs / 1000;
-          const oscillator = context.createOscillator();
-          const gain = context.createGain();
-          oscillator.type = tone.wave;
-          oscillator.frequency.setValueAtTime(tone.frequencyHz, startAt);
-          gain.gain.setValueAtTime(PEAK_GAIN, startAt);
-          gain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
-          oscillator.connect(gain).connect(context.destination);
-          oscillator.start(startAt);
-          oscillator.stop(stopAt);
-        }
+        SOUND_RENDERERS[cue](context, context.currentTime);
       } catch {
         createContext = null;
       }
