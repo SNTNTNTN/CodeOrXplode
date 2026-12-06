@@ -725,33 +725,6 @@
   color: #ffffff;
 }
 
-.spectator-tabs {
-  display: inline-flex;
-  gap: 0.85rem;
-}
-
-.spectator-tab {
-  padding: 0 0 0.2rem;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: #777b88;
-  font-family: var(--font-editorial);
-  font-size: 0.84rem;
-  font-weight: 700;
-  text-transform: capitalize;
-  cursor: pointer;
-}
-
-.spectator-tab:hover {
-  color: #d4d6df;
-}
-
-.spectator-tab-active {
-  color: #ffffff;
-  border-bottom-color: #ffffff;
-}
-
 .spectator-rank-list {
   list-style: none;
   margin: 0;
@@ -775,10 +748,6 @@
   border-bottom: none;
 }
 
-.spectator-rank-failed {
-  opacity: 0.48;
-}
-
 .spectator-rank-num {
   font-family: var(--font-tabular);
   font-size: clamp(0.95rem, 1.1vw, 1.15rem);
@@ -800,6 +769,10 @@
   color: #c98653;
 }
 
+.spectator-rank-failed .spectator-rank-num {
+  color: #4f5360;
+}
+
 .spectator-rank-identity {
   display: flex;
   flex-direction: column;
@@ -816,6 +789,10 @@
   text-overflow: ellipsis;
 }
 
+.spectator-rank-failed .spectator-rank-name {
+  color: #c7cad4;
+}
+
 .spectator-rank-meta {
   font-family: var(--font-tabular);
   font-size: clamp(0.72rem, 0.8vw, 0.82rem);
@@ -827,11 +804,15 @@
   font-variant-numeric: tabular-nums;
   font-size: clamp(1rem, 1.15vw, 1.22rem);
   font-weight: 800;
-  color: #f2f3f7;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--jb-green);
 }
 
-.spectator-rank-first .spectator-rank-time {
-  color: var(--jb-green);
+.spectator-rank-failed .spectator-rank-time {
+  color: #ff2e42;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .spectator-rank-placeholder {

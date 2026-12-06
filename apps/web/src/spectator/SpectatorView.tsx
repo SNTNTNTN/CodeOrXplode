@@ -5,6 +5,7 @@ import {
   defaultBoothAdapter,
   type BoothAdapter,
   type DifficultyLevel,
+  type DraftEventSettings,
   type EventStats,
   type LeaderboardEntry,
   type SpectatorModuleEvent,
@@ -25,19 +26,13 @@ import {
 } from './spectator-clock';
 import './spectator.css';
 
-const DIFFICULTIES: readonly DifficultyLevel[] = ['easy', 'normal', 'hard'];
 const LEADERBOARD_LIMIT = 5;
+const DEFAULT_DURATION_MS = 90_000;
 const STRIKE_FLASH_DURATION_MS = 2200;
 const ATTRACT_CYCLE_MS = 6000;
 const FEED_CYCLE_MS = 5000;
 const CAUTION_THRESHOLD_MS = 60_000;
 const CRITICAL_THRESHOLD_MS = 30_000;
-
-const TARGET_PACE_BY_DIFFICULTY: Record<DifficultyLevel, { readonly main: string; readonly centiseconds: string }> = {
-  easy: { main: '01:00', centiseconds: '.00' },
-  normal: { main: '01:30', centiseconds: '.00' },
-  hard: { main: '02:00', centiseconds: '.00' },
-};
 
 function resolvePreviewEmpty(): boolean {
   if (import.meta.env.PROD || typeof window === 'undefined') {
@@ -123,8 +118,13 @@ function buildTickerItems(
 function buildAttractSlides(
   topRecord: LeaderboardEntry | null,
   stats: EventStats | null,
+  durationMs: number,
+  moduleCount: number,
+  maxStrikes: number,
+  strikePenaltyMs: number,
 ): readonly AttractSlide[] {
   const slides: AttractSlide[] = [];
+  const configuredClock = formatSpectatorTimerWithCentiseconds(durationMs);
 
   if (topRecord) {
     const formatted = formatSpectatorTimerWithCentiseconds(topRecord.scoreMs);
@@ -137,8 +137,8 @@ function buildAttractSlides(
   } else {
     slides.push({
       label: 'TARGET PACE',
-      main: '01:30',
-      suffix: '.00',
+      main: configuredClock.main,
+      suffix: configuredClock.centiseconds,
       detail: 'Be the first challenger to set today’s booth record.',
     });
   }
@@ -159,13 +159,13 @@ function buildAttractSlides(
       label: 'AVERAGE DEFUSAL TIME',
       main: average.main,
       suffix: average.centiseconds,
-      detail: '4 modules · 3 strikes max · +15s penalty per strike.',
+      detail: `${moduleCount} modules · ${maxStrikes} strikes max · ${formatPenaltySeconds(strikePenaltyMs)} penalty per strike.`,
     });
   } else {
     slides.push({
       label: 'READY TO ARM',
-      main: '01:30',
-      suffix: '.00',
+      main: configuredClock.main,
+      suffix: configuredClock.centiseconds,
       detail: 'Solo challenge on your phone · Win JetBrains Swag.',
     });
   }
@@ -225,10 +225,10 @@ export function SpectatorView({
   adapter = defaultBoothAdapter,
   initialSnapshot,
   initialEntries,
-  initialDifficulty = 'normal',
+  initialDifficulty,
 }: SpectatorViewProps) {
   const [snapshot, setSnapshot] = useState<SpectatorSnapshot | null>(initialSnapshot ?? null);
-  const [difficulty, setDifficulty] = useState<DifficultyLevel>(initialDifficulty);
+  const [eventSettings, setEventSettings] = useState<DraftEventSettings | null>(null);
   const [entries, setEntries] = useState<readonly LeaderboardEntry[]>(initialEntries ?? []);
   const [stats, setStats] = useState<EventStats | null>(null);
   const [loadingBoard, setLoadingBoard] = useState(initialEntries === undefined);
@@ -248,6 +248,17 @@ export function SpectatorView({
   const lastStrikeTrackerRef = useRef<{ sessionId: string; strikes: number } | null>(null);
   const lastMissEventIdRef = useRef<string | null>(null);
   const strikeKeyRef = useRef<number>(0);
+
+  const activeDifficulty: DifficultyLevel = initialDifficulty ?? eventSettings?.difficulty ?? 'easy';
+
+  const loadSettings = useCallback(async () => {
+    try {
+      const nextSettings = await adapter.getSettings();
+      setEventSettings(nextSettings);
+    } catch {
+      return;
+    }
+  }, [adapter]);
 
   const loadLeaderboard = useCallback(
     async (targetDifficulty: DifficultyLevel, showSpinner: boolean) => {
@@ -303,13 +314,15 @@ export function SpectatorView({
         }
       });
 
-    void loadLeaderboard(difficulty, initialEntries === undefined);
+    void loadSettings();
+    void loadLeaderboard(activeDifficulty, initialEntries === undefined);
     void loadStats();
 
     const unsubscribe = adapter.subscribeSpectator((next) => {
       if (active) {
         applySnapshot(next);
-        void loadLeaderboard(difficulty, false);
+        void loadSettings();
+        void loadLeaderboard(activeDifficulty, false);
         void loadStats();
       }
     });
@@ -318,7 +331,7 @@ export function SpectatorView({
       active = false;
       unsubscribe();
     };
-  }, [adapter, difficulty, initialEntries, loadLeaderboard, loadStats]);
+  }, [adapter, activeDifficulty, initialEntries, loadLeaderboard, loadSettings, loadStats]);
 
   const previewEmpty = useMemo(
     () => !import.meta.env.PROD && adapter.isMock && resolvePreviewEmpty(),
@@ -491,8 +504,13 @@ export function SpectatorView({
     ? computeRemainingMs(featuredSession.deadlineAtMs, nowMs, serverOffsetMs)
     : 0;
 
-  const targetPace = TARGET_PACE_BY_DIFFICULTY[difficulty];
-  const targetModuleCount = DEFAULT_MODULE_COUNT_BY_DIFFICULTY[difficulty];
+  const configuredDurationMs = eventSettings?.durationMs ?? DEFAULT_DURATION_MS;
+  const configuredStrikePenaltyMs = eventSettings?.strikePenaltyMs ?? DEFAULT_STRIKE_PENALTY_MS;
+  const configuredMaxStrikes = eventSettings?.maxStrikes ?? 3;
+  const targetModuleCount =
+    eventSettings?.moduleCount ?? DEFAULT_MODULE_COUNT_BY_DIFFICULTY[activeDifficulty];
+  const durationSeconds = Math.round(configuredDurationMs / 1000);
+  const targetPace = formatSpectatorTimerWithCentiseconds(configuredDurationMs);
   const bombMode = deriveBombMode(featuredSession, remainingMs, strikeFlash !== null);
   const liveTimerParts = formatSpectatorTimerWithCentiseconds(remainingMs);
   const cubeTimerText = isPlaying
@@ -520,8 +538,23 @@ export function SpectatorView({
     activePlayerCount === 0 &&
     !hasAnyCompletedRuns;
   const attractSlides = useMemo(
-    () => buildAttractSlides(topRecord, effectiveStats),
-    [topRecord, effectiveStats],
+    () =>
+      buildAttractSlides(
+        topRecord,
+        effectiveStats,
+        configuredDurationMs,
+        targetModuleCount,
+        configuredMaxStrikes,
+        configuredStrikePenaltyMs,
+      ),
+    [
+      topRecord,
+      effectiveStats,
+      configuredDurationMs,
+      targetModuleCount,
+      configuredMaxStrikes,
+      configuredStrikePenaltyMs,
+    ],
   );
   const activeAttractSlide = attractSlides[attractIndex % attractSlides.length]!;
   const tickerItems = useMemo(
@@ -595,7 +628,7 @@ export function SpectatorView({
           <div className="spectator-stage-head">
             <h1 className="spectator-headline">CAN YOU DEFUSE THE BOMB?</h1>
             <p className="spectator-subheadline">
-              Beat the clock on your phone · ~90s challenge · Win JetBrains Swag
+              Beat the clock on your phone · {durationSeconds}s challenge · Win JetBrains Swag
             </p>
           </div>
 
@@ -604,9 +637,7 @@ export function SpectatorView({
               {isPlaying && featuredSession ? (
                 <>
                   <div className="spectator-clock-block">
-                    <span className="spectator-clock-kicker">
-                      TIME REMAINING · {featuredSession.difficulty.toUpperCase()}
-                    </span>
+                    <span className="spectator-clock-kicker">TIME REMAINING</span>
                     <div className="spectator-clock-digits" aria-live="off">
                       <span className="spectator-clock-main">{liveTimerParts.main}</span>
                       <span className="spectator-clock-centi">{liveTimerParts.centiseconds}</span>
@@ -660,7 +691,7 @@ export function SpectatorView({
 
                       {featuredSession.strikes > 0 ? (
                         <span className="spectator-penalty-note">
-                          {formatPenaltySeconds(featuredSession.strikes * DEFAULT_STRIKE_PENALTY_MS)}{' '}
+                          {formatPenaltySeconds(featuredSession.strikes * configuredStrikePenaltyMs)}{' '}
                           PENALTY
                         </span>
                       ) : (
@@ -676,7 +707,7 @@ export function SpectatorView({
                       role="status"
                     >
                       STRIKE {strikeFlash.strikeNumber} —{' '}
-                      {formatPenaltySeconds(DEFAULT_STRIKE_PENALTY_MS)} PENALTY
+                      {formatPenaltySeconds(configuredStrikePenaltyMs)} PENALTY
                     </div>
                   ) : latestModuleEvent ? (
                     (() => {
@@ -713,9 +744,7 @@ export function SpectatorView({
               ) : isPreFirstRun ? (
                 <>
                   <div className="spectator-clock-block">
-                    <span className="spectator-clock-kicker">
-                      TARGET PACE · {difficulty.toUpperCase()}
-                    </span>
+                    <span className="spectator-clock-kicker">TARGET PACE</span>
                     <div className="spectator-clock-digits" aria-live="off">
                       <span className="spectator-clock-main">{targetPace.main}</span>
                       <span className="spectator-clock-centi">{targetPace.centiseconds}</span>
@@ -742,7 +771,7 @@ export function SpectatorView({
 
                     <div className="spectator-strike-line">
                       <span className="spectator-rules-hint">
-                        {targetModuleCount} MODULES · 3 STRIKES MAX
+                        {targetModuleCount} MODULES · {configuredMaxStrikes} STRIKES MAX
                       </span>
                     </div>
                   </div>
@@ -765,9 +794,9 @@ export function SpectatorView({
               <AnimatedBombVisual
                 mode={bombMode}
                 strikes={featuredSession?.strikes ?? 0}
-                maxStrikes={featuredSession?.maxStrikes ?? 3}
+                maxStrikes={featuredSession?.maxStrikes ?? configuredMaxStrikes}
                 solvedModules={featuredSession?.solvedModules ?? 2}
-                totalModules={featuredSession?.totalModules ?? 4}
+                totalModules={featuredSession?.totalModules ?? targetModuleCount}
                 timerText={cubeTimerText}
                 activeCount={activePlayerCount}
                 shakeKey={strikeFlash?.key ?? 0}
@@ -781,20 +810,6 @@ export function SpectatorView({
           <div className="spectator-board">
             <div className="spectator-board-head">
               <h2 className="spectator-board-title">TOP DEFUSALS</h2>
-              <div className="spectator-tabs" role="group" aria-label="Difficulty filter">
-                {DIFFICULTIES.map((level) => (
-                  <button
-                    key={level}
-                    type="button"
-                    className={`spectator-tab ${
-                      difficulty === level ? 'spectator-tab-active' : ''
-                    }`}
-                    onClick={() => setDifficulty(level)}
-                  >
-                    {level}
-                  </button>
-                ))}
-              </div>
             </div>
 
             {visibleEntries.length === 0 ? (
@@ -829,10 +844,12 @@ export function SpectatorView({
                   <li
                     key={entry.resultId}
                     className={`spectator-rank-row ${
-                      entry.rank === 1 ? 'spectator-rank-first' : ''
+                      entry.rank === 1 && entry.outcome === 'solved' ? 'spectator-rank-first' : ''
                     } ${entry.outcome === 'failed' ? 'spectator-rank-failed' : ''}`}
                   >
-                    <span className="spectator-rank-num">{formatRankNumber(entry.rank)}</span>
+                    <span className="spectator-rank-num">
+                      {entry.outcome === 'solved' ? formatRankNumber(entry.rank) : '—'}
+                    </span>
                     <div className="spectator-rank-identity">
                       <span className="spectator-rank-name">{entry.playerName}</span>
                       <span className="spectator-rank-meta">
@@ -840,11 +857,11 @@ export function SpectatorView({
                           ? entry.strikes === 0
                             ? 'Clean'
                             : `${entry.strikes} ${entry.strikes === 1 ? 'strike' : 'strikes'}`
-                          : `Exploded · ${entry.solvedModules}/${entry.totalModules}`}
+                          : `${entry.solvedModules}/${entry.totalModules} modules`}
                       </span>
                     </div>
                     <span className="spectator-rank-time">
-                      {formatScoreSeconds(entry.scoreMs)}
+                      {entry.outcome === 'solved' ? formatScoreSeconds(entry.scoreMs) : 'EXPLODED'}
                     </span>
                   </li>
                 ))}

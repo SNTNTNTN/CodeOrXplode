@@ -9,9 +9,9 @@ import type { SessionView } from './session-api.js';
 export const TEST_ROUND_DIFFICULTY: Difficulty = 'easy';
 
 export const TEST_ROUND_SETTINGS: RoundSettings = {
-  durationMs: 300_000,
+  durationMs: 90_000,
   maxStrikes: 3,
-  strikePenaltyMs: 10_000,
+  strikePenaltyMs: 15_000,
   mode: 'solo',
   difficulty: TEST_ROUND_DIFFICULTY,
 };
