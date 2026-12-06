@@ -1,9 +1,11 @@
 import { PlayerScreen } from '@codeorxplode/ui';
 import { useMemo, useState } from 'react';
 import { readSerial } from '../../../../../packages/game-engine/modules/ide-keypad/rules.js';
+import { readWhackTarget } from '../../../../../packages/game-engine/modules/whack-an-ide/rules.js';
 import { loadManualBook, ManualView } from '../../manual/index.js';
 import { MODULE_LABELS } from '../../modules/registry.js';
-import { DeviceScene, type ModuleStatus, type SceneRenderPreference } from '../../scene/index.js';
+import { ProductSticker } from '../../modules/whack-an-ide/ProductLogo.js';
+import { DeviceScene, SerialPlate, type FaceDecals, type ModuleStatus, type SceneRenderPreference } from '../../scene/index.js';
 import type { RoundController } from '../round/game-round.js';
 import type { GameSoundPlayer } from '../round/game-sound.js';
 import { useGameRound } from '../round/useGameRound.js';
@@ -55,6 +57,11 @@ export function GameScreen({
   const [mountedInstanceIds, setMountedInstanceIds] = useState<readonly string[]>([]);
   const finished = view.status === 'solved' || view.status === 'failed';
   const serial = Object.values(publicStates).map(readSerial).find((value) => value !== undefined);
+  const stickerProduct = Object.values(publicStates).map(readWhackTarget).find((value) => value !== undefined);
+  const decals = useMemo((): FaceDecals => ({
+    ...(stickerProduct ? { top: <ProductSticker product={stickerProduct} /> } : {}),
+    ...(serial ? { bottom: <SerialPlate serial={serial} /> } : {}),
+  }), [stickerProduct, serial]);
   const openPlacement = finished ? undefined : placements.find((placement) => placement.instanceId === openInstanceId);
 
   const statuses = useMemo(() => Object.fromEntries(
@@ -106,6 +113,7 @@ export function GameScreen({
               disabled={view.status !== 'playing'}
               hidden={placement.instanceId !== openPlacement?.instanceId}
               remainingMs={view.remainingMs}
+              active={panel === 'device' && placement.instanceId === openPlacement?.instanceId}
               onAction={(payload) => sendAction(placement.moduleId, payload)}
               onBack={() => setOpenInstanceId(null)}
             />
@@ -115,7 +123,7 @@ export function GameScreen({
             placements={placements}
             statuses={statuses}
             moduleLabels={MODULE_LABELS}
-            serial={serial}
+            decals={decals}
             disabled={finished}
             renderMode={renderMode}
             onSelectModule={openModule}

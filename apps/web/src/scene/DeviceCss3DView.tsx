@@ -1,7 +1,7 @@
 import { THEME } from '@codeorxplode/ui';
 import type { CSSProperties } from 'react';
 import { DEVICE_FACES, FACE_LABELS, FACE_ORIENTATIONS, type DeviceFace } from './device-faces.js';
-import { BottomFacePanel } from './BottomFacePanel.js';
+import { FaceDecal } from './FaceDecal.js';
 import { FaceModuleGrid, StatusLed } from './FaceModuleGrid.js';
 import { conjugateQuaternion, toCssMatrix3d } from './quaternion.js';
 import type { DeviceRendererProps } from './renderer-types.js';
@@ -28,7 +28,7 @@ const faceBaseStyle: CSSProperties = {
   pointerEvents: 'auto',
 };
 
-export function DeviceCss3DView({ layout, face, orientation, transitioning, disabled, onSelectFace, onSelectModule }: DeviceRendererProps) {
+export function DeviceCss3DView({ layout, decals, face, orientation, transitioning, disabled, onSelectFace, onSelectModule }: DeviceRendererProps) {
   if (face === null) {
     return null;
   }
@@ -69,7 +69,7 @@ export function DeviceCss3DView({ layout, face, orientation, transitioning, disa
             if (candidate === face) {
               return (
                 <div key={candidate} data-device-face={candidate} style={{ ...faceBaseStyle, transform: placement, borderColor: THEME.accent }}>
-                  {candidate === 'bottom' && layout.serial ? <BottomFacePanel serial={layout.serial} /> : (
+                  {decals[candidate] ? <FaceDecal face={candidate}>{decals[candidate]}</FaceDecal> : (
                     <FaceModuleGrid
                       face={candidate}
                       modules={modules}
@@ -112,7 +112,7 @@ export function DeviceCss3DView({ layout, face, orientation, transitioning, disa
                       </span>
                       <span style={{ color: THEME.textMuted, fontSize: 12 }}>{countSolved(modules)}/{modules.length}</span>
                     </>
-                  ) : <span style={{ color: THEME.textMuted, fontSize: 12 }}>Serial plate</span>}
+                  ) : <span style={{ display: 'flex', justifyContent: 'center', width: '100%', transform: 'scale(0.75)', pointerEvents: 'none' }}>{decals[candidate]}</span>}
                 </button>
               );
             }

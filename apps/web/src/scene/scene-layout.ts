@@ -23,7 +23,7 @@ export interface SceneLayout {
   readonly slotCount: number;
   readonly columns: number;
   readonly modulesByFace: Readonly<Record<DeviceFace, readonly SceneModule[]>>;
-  readonly serial?: string;
+  readonly decalFaces: readonly DeviceFace[];
 }
 
 export const MIN_SLOTS_PER_FACE = 3;
@@ -61,7 +61,7 @@ export function buildSceneLayout(
   placements: readonly ScenePlacement[],
   statuses: Readonly<Record<string, ModuleStatus>> = {},
   moduleLabels: Readonly<Record<string, string>> = {},
-  serial?: string,
+  decalFaces: readonly DeviceFace[] = [],
 ): SceneLayout {
   const seenInstances = new Set<string>();
   const seenSlots = new Set<string>();
@@ -93,11 +93,11 @@ export function buildSceneLayout(
 
   const moduleFaces = accepted.map((placement) => placement.face);
   return {
-    faces: sortFaces(serial ? [...moduleFaces, 'bottom'] : moduleFaces),
+    faces: sortFaces([...moduleFaces, ...decalFaces]),
     slotCount,
     columns,
     modulesByFace,
-    ...(serial ? { serial } : {}),
+    decalFaces: sortFaces(decalFaces),
   };
 }
 

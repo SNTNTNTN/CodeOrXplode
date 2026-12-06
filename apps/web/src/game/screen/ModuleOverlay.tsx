@@ -12,12 +12,13 @@ export interface ModuleOverlayProps {
   readonly disabled: boolean;
   readonly hidden: boolean;
   readonly remainingMs?: number;
+  readonly active?: boolean;
   readonly onAction: (payload: unknown) => void;
   readonly onBack: () => void;
 }
 
 export function ModuleOverlay({
-  moduleId, publicState, solved, lastAttempt, pending, disabled, hidden, remainingMs, onAction, onBack,
+  moduleId, publicState, solved, lastAttempt, pending, disabled, hidden, remainingMs, active = !hidden, onAction, onBack,
 }: ModuleOverlayProps) {
   const registration = moduleRegistry[moduleId];
   const ModuleView = registration?.View;
@@ -42,6 +43,7 @@ export function ModuleOverlay({
           pending={pending}
           disabled={disabled}
           remainingMs={remainingMs}
+          active={active}
         />
       ) : (
         <p role="alert" style={{ margin: 0 }}>This module is not available on this device.</p>
