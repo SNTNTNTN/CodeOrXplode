@@ -1,24 +1,33 @@
 import { Link } from 'react-router';
+import { formatScoreSeconds } from '../../leaderboard/leaderboard-ranking.js';
 import {
   OfflineResultExportView,
   type OfflineResultExport,
   type OfflineResultSyncStatus,
 } from '../../offline/index.js';
 import { buildEventPath, PLAYER_PATHS } from '../player-paths.js';
-import { formatRemainingTime, type GameRoundView, type RoundMode } from '../round/game-round.js';
-import { OfflineResultQr } from './OfflineResultQr.js';
+import { formatStrikeCount, formatWallClock } from '../result/round-result.js';
+import { formatRemainingTime, type ConnectionState, type GameRoundView, type RoundMode } from '../round/game-round.js';
 
 const FAILURE_MESSAGES: Readonly<Record<'expired' | 'max-strikes', string>> = {
   expired: 'The timer ran out.',
   'max-strikes': 'Too many strikes.',
 };
 
+export interface RoundResultDetails {
+  readonly nickname?: string;
+  readonly attempt?: number | null;
+  readonly elapsedMs?: number | null;
+  readonly endedAtMs?: number | null;
+}
+
 export interface RoundResultProps {
   readonly eventId?: string;
   readonly view: GameRoundView;
   readonly mode: RoundMode;
+  readonly connection: ConnectionState;
+  readonly details: RoundResultDetails;
   readonly offlineResult: OfflineResultExport | null;
-  readonly offlineCode?: string | null;
   readonly offlineSyncStatus?: OfflineResultSyncStatus;
   readonly offlineSyncError?: string | null;
   readonly onRetryOfflineSync?: () => void;
@@ -26,11 +35,53 @@ export interface RoundResultProps {
   readonly onPlayAgain: () => void;
 }
 
+function AttemptNote({ attempt }: { readonly attempt: number | null | undefined }) {
+  if (typeof attempt === 'number' && attempt > 1) {
+    return (
+      <p className="game-result-note" data-tone="warning">
+        Attempt #{attempt} · only the first attempt counts for prizes.
+      </p>
+    );
+  }
+  return attempt === 1 ? <p className="game-result-note">Attempt #1 · this result counts for prizes.</p> : null;
+}
+
+function OfflineResultSheet({ view, details }: { readonly view: GameRoundView; readonly details: RoundResultDetails }) {
+  const solved = view.status === 'solved';
+  const rows: readonly (readonly [string, string])[] = [
+    ['Player', details.nickname ?? '—'],
+    ['Result', solved ? 'Defused' : 'Exploded'],
+    ...(solved && view.scoreMs !== null ? [['Score', formatScoreSeconds(view.scoreMs)] as const] : []),
+    ...(details.elapsedMs !== null && details.elapsedMs !== undefined ? [['Time', formatScoreSeconds(details.elapsedMs)] as const] : []),
+    ['Strikes', formatStrikeCount(view.strikes)],
+    ['Modules', `${view.solvedCount} / ${view.totalCount}`],
+    ...(typeof details.attempt === 'number' ? [['Attempt', `#${details.attempt}`] as const] : []),
+    ...(details.endedAtMs !== null && details.endedAtMs !== undefined ? [['Finished at', formatWallClock(new Date(details.endedAtMs))] as const] : []),
+  ];
+  return (
+    <section className="game-result-sheet" aria-label="Offline round result">
+      <p className="game-result-note" data-tone="warning">
+        No internet connection. Show this screen to the booth staff so they can record your result.
+      </p>
+      <dl className="game-result-sheet-list">
+        {rows.map(([label, value]) => (
+          <div key={label} className="game-result-sheet-row">
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="game-result-note">The result is sent automatically as soon as the connection is back.</p>
+    </section>
+  );
+}
+
 function ResultRecording({
   mode,
   view,
+  connection,
+  details,
   offlineResult,
-  offlineCode,
   offlineSyncStatus = 'pending',
   offlineSyncError = null,
   onRetryOfflineSync,
@@ -40,8 +91,8 @@ function ResultRecording({
     return <p className="game-result-note">Practice round. This result is not recorded.</p>;
   }
   if (mode === 'online') {
-    if (offlineCode !== undefined) {
-      return <OfflineResultQr code={offlineCode} />;
+    if (connection === 'offline') {
+      return <OfflineResultSheet view={view} details={details} />;
     }
     return (
       <>
@@ -86,8 +137,9 @@ export function RoundResult({
   eventId,
   view,
   mode,
+  connection,
+  details,
   offlineResult,
-  offlineCode,
   offlineSyncStatus,
   offlineSyncError,
   onRetryOfflineSync,
@@ -111,11 +163,13 @@ export function RoundResult({
         Solved {view.solvedCount}/{view.totalCount} · Strikes {view.strikes}
         {solved && view.scoreMs !== null ? ` · Score ${formatRemainingTime(view.scoreMs)}` : ''}
       </p>
+      {mode === 'practice' ? null : <AttemptNote attempt={details.attempt} />}
       <ResultRecording
         mode={mode}
         view={view}
+        connection={connection}
+        details={details}
         offlineResult={offlineResult}
-        offlineCode={offlineCode}
         offlineSyncStatus={offlineSyncStatus}
         offlineSyncError={offlineSyncError}
         onRetryOfflineSync={onRetryOfflineSync}

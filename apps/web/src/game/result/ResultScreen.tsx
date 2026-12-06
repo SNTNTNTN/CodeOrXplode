@@ -94,7 +94,13 @@ function DefusedResult({ result }: { readonly result: RoundResultSummary }) {
           ) : null}
         </div>
       ) : null}
-      <p className="result-message">Show this screen at the JetBrains booth to pick your prize.</p>
+      {result.attempt !== null && result.attempt > 1 ? (
+        <p className="result-message" data-tone="warning">
+          Attempt #{result.attempt} · only the first attempt counts for prizes.
+        </p>
+      ) : (
+        <p className="result-message">Show this screen at the JetBrains booth to pick your prize.</p>
+      )}
       <LiveClock />
     </section>
   );

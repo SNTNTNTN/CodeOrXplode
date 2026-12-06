@@ -96,14 +96,6 @@ export function createApiRouter({ sessions, adminAuth }: ApiDependencies): expre
     }),
   );
 
-  router.post(
-    '/admin/sessions/offline-import',
-    requireAdmin,
-    handle((req, res) => {
-      res.json({ session: sessions.importOfflinePayload(body(req).payload) });
-    }),
-  );
-
   router.get(
     '/spectator/sessions',
     handle((req, res) => {
