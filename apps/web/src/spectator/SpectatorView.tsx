@@ -28,7 +28,7 @@ import {
   formatSpectatorTimerWithCentiseconds,
   isSnapshotStale,
 } from './spectator-clock';
-import { PLAYER_PATHS } from '../game/player-paths';
+import { buildEventPlayPath } from '../game/player-paths';
 import './spectator.css';
 
 const LEADERBOARD_LIMIT = 5;
@@ -519,7 +519,8 @@ export function SpectatorView({
         : 'LIVE';
 
   const activePlayerCount = effectiveSnapshot?.activeSessions.length ?? 0;
-  const joinPath = effectiveSnapshot?.joinPath ?? PLAYER_PATHS.start;
+  const resolvedQrEventId = displayedEventId && displayedEventId !== 'live-server' ? displayedEventId : '';
+  const joinPath = resolvedQrEventId ? buildEventPlayPath(resolvedQrEventId) : effectiveSnapshot?.joinPath ?? '';
 
   const remainingMs = featuredSession
     ? computeRemainingMs(featuredSession.deadlineAtMs, nowMs, serverOffsetMs)
@@ -937,9 +938,9 @@ export function SpectatorView({
                   </a>
                 ) : null}
               </div>
-            ) : (
+            ) : joinPath ? (
               <JoinQrCode joinPath={joinPath} variant="sidebar" />
-            )}
+            ) : null}
           </div>
         </aside>
       </div>

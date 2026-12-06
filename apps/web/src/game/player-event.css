@@ -1,0 +1,54 @@
+.player-event-panel {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2dvh, 16px);
+}
+
+.player-event-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border: 1px solid var(--jb-border);
+  border-radius: 4px;
+  font-family: var(--jb-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--jb-orange);
+}
+
+.player-event-badge[data-tone='danger'] {
+  border-color: var(--jb-red);
+  color: var(--jb-red);
+}
+
+.player-event-headline {
+  margin: 0;
+  font-size: clamp(1.85rem, 9.5vw, 2.75rem);
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.player-event-copy {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--jb-text-subtle);
+}
+
+.player-event-actions {
+  display: grid;
+  gap: 12px;
+  padding-bottom: max(var(--player-section-gap), env(safe-area-inset-bottom));
+}
+
+.player-event-loading {
+  margin: 0;
+  color: var(--jb-text-subtle);
+}

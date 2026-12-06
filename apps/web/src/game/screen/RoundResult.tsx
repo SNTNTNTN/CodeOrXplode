@@ -4,7 +4,7 @@ import {
   type OfflineResultExport,
   type OfflineResultSyncStatus,
 } from '../../offline/index.js';
-import { PLAYER_PATHS } from '../player-paths.js';
+import { buildEventPath, PLAYER_PATHS } from '../player-paths.js';
 import { formatRemainingTime, type GameRoundView, type RoundMode } from '../round/game-round.js';
 import { OfflineResultQr } from './OfflineResultQr.js';
 
@@ -14,6 +14,7 @@ const FAILURE_MESSAGES: Readonly<Record<'expired' | 'max-strikes', string>> = {
 };
 
 export interface RoundResultProps {
+  readonly eventId?: string;
   readonly view: GameRoundView;
   readonly mode: RoundMode;
   readonly offlineResult: OfflineResultExport | null;
@@ -34,7 +35,7 @@ function ResultRecording({
   offlineSyncError = null,
   onRetryOfflineSync,
   resultError,
-}: Omit<RoundResultProps, 'onPlayAgain'>) {
+}: Omit<RoundResultProps, 'onPlayAgain' | 'eventId'>) {
   if (mode === 'practice') {
     return <p className="game-result-note">Practice round. This result is not recorded.</p>;
   }
@@ -82,6 +83,7 @@ function ResultRecording({
 }
 
 export function RoundResult({
+  eventId,
   view,
   mode,
   offlineResult,
@@ -94,6 +96,7 @@ export function RoundResult({
 }: RoundResultProps) {
   const solved = view.status === 'solved';
   const failureMessage = view.reason === 'expired' || view.reason === 'max-strikes' ? FAILURE_MESSAGES[view.reason] : null;
+  const playAgainPath = eventId ? buildEventPath(PLAYER_PATHS.setup, eventId) : PLAYER_PATHS.setup;
 
   return (
     <section
@@ -118,7 +121,7 @@ export function RoundResult({
         onRetryOfflineSync={onRetryOfflineSync}
         resultError={resultError}
       />
-      <Link to={PLAYER_PATHS.setup} onClick={onPlayAgain} className="player-button">
+      <Link to={playAgainPath} onClick={onPlayAgain} className="player-button">
         Play again
       </Link>
     </section>

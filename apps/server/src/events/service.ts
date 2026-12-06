@@ -251,11 +251,15 @@ export function createEventService({ db, defaults, now = Date.now }: EventServic
     return row ? toActiveEvent(row) : ensureActive();
   }
 
-  function resolveEventId(eventId: unknown): number {
-    if (eventId === undefined || eventId === '') return getActive().id;
+  function resolveStrictEventId(eventId: unknown): number {
     const id = typeof eventId === 'string' && /^\d+$/.test(eventId) ? Number(eventId) : NaN;
     if (!Number.isSafeInteger(id) || !selectById.get(id)) throw new BoothError('NOT_FOUND', 'Event not found');
     return id;
+  }
+
+  function resolveEventId(eventId: unknown): number {
+    if (eventId === undefined || eventId === '') return getActive().id;
+    return resolveStrictEventId(eventId);
   }
 
   function getById(id: number): ActiveEvent {
@@ -371,7 +375,7 @@ export function createEventService({ db, defaults, now = Date.now }: EventServic
     });
   }
 
-  return { ensureActive, getActive, getById, resolveEventId, list, create, select, close, updateSettings, updateRewardPolicy, reset };
+  return { ensureActive, getActive, getById, resolveEventId, resolveStrictEventId, list, create, select, close, updateSettings, updateRewardPolicy, reset };
 }
 
 export type EventService = ReturnType<typeof createEventService>;

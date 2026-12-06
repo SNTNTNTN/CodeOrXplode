@@ -59,8 +59,8 @@ export function createApiRouter({ sessions, adminAuth }: ApiDependencies): expre
   router.post(
     '/sessions',
     handle((req, res) => {
-      const { nickname, participantId, difficulty } = body(req);
-      res.status(201).json(sessions.create({ nickname, participantId, difficulty }));
+      const { nickname, participantId, difficulty, eventId } = body(req);
+      res.status(201).json(sessions.create({ nickname, participantId, difficulty, eventId }));
     }),
   );
 

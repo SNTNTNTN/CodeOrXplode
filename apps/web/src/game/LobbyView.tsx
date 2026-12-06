@@ -7,6 +7,7 @@ export const ROLE_LABELS: Readonly<Record<PlayerRole, string>> = { solo: 'Solo',
 const MODE_LABELS = { solo: 'Solo', duo: 'Duo' } as const;
 
 export interface LobbyViewProps {
+  readonly eventId?: string;
   readonly session: PlayerSession;
   readonly participantId: string | null;
   readonly busy?: boolean;
@@ -31,7 +32,7 @@ export function getStartHint(session: PlayerSession, participantId: string | nul
   return readiness.isStarter ? 'Everyone is ready. Start when you are.' : 'Everyone is ready. The Defuser starts the round.';
 }
 
-export function LobbyView({ session, participantId, busy = false, error = null, onToggleReady, onStart }: LobbyViewProps) {
+export function LobbyView({ eventId, session, participantId, busy = false, error = null, onToggleReady, onStart }: LobbyViewProps) {
   const viewer = findParticipant(session, participantId);
   const readiness = getLobbyReadiness(session, participantId);
   const showJoinCode = session.mode === 'duo' && session.joinCode !== null && session.status === 'waiting';
@@ -63,7 +64,7 @@ export function LobbyView({ session, participantId, busy = false, error = null, 
           </p>
           <p style={{ margin: 0, color: THEME.textMuted, fontSize: 14 }}>
             {expertMissing ? (
-              <>Your partner opens <span style={{ fontFamily: THEME.fontMono }}>{buildJoinPath(session.joinCode!)}</span> or enters the code under “I have a join code”.</>
+              <>Your partner opens <span style={{ fontFamily: THEME.fontMono }}>{buildJoinPath(session.joinCode!, eventId)}</span> or enters the code under “I have a join code”.</>
             ) : 'The Expert has joined with this code.'}
           </p>
         </section>
