@@ -2,7 +2,7 @@ import { PlayerScreen } from '@codeorxplode/ui';
 import { useMemo, useState } from 'react';
 import { readSerial } from '../../../../../packages/game-engine/modules/ide-keypad/rules.js';
 import { readWhackTarget } from '../../../../../packages/game-engine/modules/whack-an-ide/rules.js';
-import { loadManualBook, ManualView } from '../../manual/index.js';
+import { loadManualBook, ManualView, type ManualBook } from '../../manual/index.js';
 import { MODULE_LABELS } from '../../modules/registry.js';
 import { ProductSticker } from '../../modules/whack-an-ide/ProductLogo.js';
 import { DeviceScene, SerialPlate, type FaceDecals, type ModuleStatus, type SceneRenderPreference } from '../../scene/index.js';
@@ -64,6 +64,13 @@ export function GameScreen({
   }), [stickerProduct, serial]);
   const openPlacement = finished ? undefined : placements.find((placement) => placement.instanceId === openInstanceId);
 
+  const openModuleId = openPlacement?.moduleId;
+  const visibleManual = useMemo((): ManualBook => (openModuleId ? {
+    ...manual,
+    entries: manual.entries.filter((entry) => entry.moduleId === openModuleId),
+    missingModuleIds: manual.missingModuleIds.filter((moduleId) => moduleId === openModuleId),
+  } : manual), [manual, openModuleId]);
+
   const statuses = useMemo(() => Object.fromEntries(
     placements.map((placement): [string, ModuleStatus] => {
       if (view.solvedModuleIds.includes(placement.moduleId)) {
@@ -97,7 +104,7 @@ export function GameScreen({
       ) : null}
       <SoloPanelSwitch panel={panel} onChange={setPanel} />
       <div id="solo-panel-manual" hidden={panel !== 'manual'}>
-        <ManualView book={manual} />
+        <ManualView book={visibleManual} />
       </div>
       <div id="solo-panel-device" hidden={panel !== 'device'}>
         {finished ? null : placements
