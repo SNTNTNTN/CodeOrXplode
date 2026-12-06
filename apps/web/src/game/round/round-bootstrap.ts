@@ -1,6 +1,7 @@
 import type { Difficulty } from '@codeorxplode/game-engine';
 import type { ReplayModuleId } from '@codeorxplode/game-engine/replay';
 import { GAME_MODULE_IDS } from '../../modules/registry.js';
+import { getParticipantId } from './participant-id.js';
 import {
   ACTIVE_ROUND_KEY,
   createOfflineRound,
@@ -174,7 +175,7 @@ async function requestTicketIfMissing(options: BootstrapOptions): Promise<void> 
 
 async function startOnline(options: BootstrapOptions): Promise<OnlineRoundSource> {
   const { storage, api, nickname, eventId, clock = Date.now } = options;
-  const created = await api.create(nickname, eventId);
+  const created = await api.create(nickname, eventId, getParticipantId());
   const session = await api.start(created.sessionId, created.playerToken);
   const stored: StoredOnlineRound = { sessionId: created.sessionId, token: created.playerToken, session, receivedAt: clock() };
   await saveActiveOnlineRound(storage, stored);

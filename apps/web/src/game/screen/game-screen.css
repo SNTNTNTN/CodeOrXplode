@@ -254,6 +254,41 @@
   color: var(--jb-red);
 }
 
+.game-result-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.game-result-sheet-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--jb-orange);
+  border-radius: 12px;
+}
+
+.game-result-sheet-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.game-result-sheet-row dt {
+  color: var(--jb-text-subtle);
+}
+
+.game-result-sheet-row dd {
+  margin: 0;
+  font-family: var(--jb-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
 .game-result .player-button {
   margin-top: 4px;
 }

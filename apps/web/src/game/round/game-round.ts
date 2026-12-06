@@ -39,6 +39,10 @@ export interface RoundModel {
   readonly finishedRemainingMs: number | null;
   readonly reason: GameRoundReason;
   readonly scoreMs: number | null;
+  readonly nickname?: string;
+  readonly attempt?: number | null;
+  readonly elapsedMs?: number | null;
+  readonly endedAtMs?: number | null;
 }
 
 export interface GameRoundView {
@@ -61,7 +65,6 @@ export interface RoundController {
   readonly pendingModuleIds: readonly string[];
   readonly attempts: Readonly<Record<string, ModuleAttempt>>;
   readonly offlineResult: OfflineResultExport | null;
-  readonly offlineCode?: string | null;
   readonly offlineSyncStatus?: OfflineResultSyncStatus;
   readonly offlineSyncError?: string | null;
   readonly retryOfflineSync?: () => void;
@@ -132,6 +135,10 @@ export function fromSessionView(session: SessionView, receivedAt: number): Round
     finishedRemainingMs,
     reason: toReason(session.reason),
     scoreMs: session.scoreMs,
+    nickname: session.nickname,
+    attempt: session.attempt ?? null,
+    elapsedMs: session.startedAtMs !== null && session.endedAtMs !== null ? session.endedAtMs - session.startedAtMs : null,
+    endedAtMs: session.endedAtMs === null ? null : session.endedAtMs - clockOffset,
   };
 }
 

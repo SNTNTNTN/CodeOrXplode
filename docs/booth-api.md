@@ -28,9 +28,9 @@ Both return `{ settings }` with `eventId`, `eventName`, `mode`, `durationMs`, `d
 GET /api/leaderboard?eventId=1&mode=solo&difficulty=medium&limit=20
 ```
 
-Public. Every parameter is optional; `eventId` defaults to the active event and `limit` to 20 (max 100). Only solved rounds are listed, sorted by `scoreMs`, then `strikes`, then finish time, then `sessionId`. It returns `{ eventId, entries }`, each entry with `rank`, `resultId`, `sessionId`, `eventId`, `playerName`, `mode`, `difficulty`, `solvedModules`, `elapsedMs`, `strikes`, `penaltyMs`, `scoreMs`, `source` (`online` or `offline-qr`) and `completedAtMs`. Pending offline results have no result row yet, so they never show up until an admin approves them.
+Public. Every parameter is optional; `eventId` defaults to the active event and `limit` to 20 (max 100). Only first attempts are listed (see Attempts in `docs/sessions-api.md`); solved rounds come first, sorted by `scoreMs`, then `strikes`, then finish time, then `sessionId`. It returns `{ eventId, entries }`, each entry with `rank`, `resultId`, `sessionId`, `eventId`, `playerName`, `attempt`, `mode`, `difficulty`, `solvedModules`, `elapsedMs`, `strikes`, `penaltyMs`, `scoreMs`, `source` (`online` or `offline-qr`) and `completedAtMs`. Pending offline results have no result row yet, so they never show up until an admin approves them.
 
-`GET /api/admin/stats?eventId=` returns `{ stats }` with round counts, `successRate`, `averageCompletionMs`, `uniqueParticipants`, `repeatPlays`, `pendingOfflineResults`, `claimsIssued`, `claimsHandedOver` and a `stockSummary` per reward. `GET /api/admin/stats/export.csv?eventId=` downloads every result of the event with its rank, reward and claim status. Cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so spreadsheets don't run them as formulas.
+`GET /api/admin/stats?eventId=` returns `{ stats }` with round counts, `successRate`, `averageCompletionMs`, `uniqueParticipants`, `repeatPlays`, `pendingOfflineResults`, `claimsIssued`, `claimsHandedOver` and a `stockSummary` per reward. `GET /api/admin/stats/export.csv?eventId=` downloads every result of the event with its rank, attempt number, reward and claim status; only first attempts get a rank. Cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so spreadsheets don't run them as formulas.
 
 ## Rewards
 
@@ -59,7 +59,7 @@ Authorization: Bearer <playerToken>
 { "sessionId": "..." }
 ```
 
-The server checks that the round is solved, belongs to the active event and was played with a `participantId`. It then gives the strictest reward (lowest `maxScoreMs`) that the score qualifies for and that still has quota in the current window, takes one from stock and returns `201 { claim }` with an eight-character `claimCode` such as `K7QM-3TXA`. Asking again for the same session returns the same claim with `200`. Errors are `403 NOT_ELIGIBLE`, `409 DUPLICATE_CLAIM` when the participant already has a reward in this event, and `409 REWARD_UNAVAILABLE` when nothing is left right now.
+The server checks that the round is solved, is the participant's first attempt, belongs to the active event and was played with a `participantId`. It then gives the strictest reward (lowest `maxScoreMs`) that the score qualifies for and that still has quota in the current window, takes one from stock and returns `201 { claim }` with an eight-character `claimCode` such as `K7QM-3TXA`. Asking again for the same session returns the same claim with `200`. Errors are `403 NOT_ELIGIBLE`, `409 DUPLICATE_CLAIM` when the participant already has a reward in this event, and `409 REWARD_UNAVAILABLE` when nothing is left right now.
 
 Each participant gets one reward per event. The check uses `participantId`, the browser-local ID, never the nickname. Someone who clears their browser storage gets a new ID, which is the accepted MVP limit. Issuing runs in one SQLite transaction, with a unique index on `(event_id, participant_id)` and a stock update that only succeeds while stock is above zero, so parallel claims can't give out more than there is.
 

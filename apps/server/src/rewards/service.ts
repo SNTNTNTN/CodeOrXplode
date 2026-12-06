@@ -89,6 +89,7 @@ interface SessionRow {
   player_token_hash: string | null;
   participant_id: string | null;
   event_id: number | null;
+  attempt: number | null;
 }
 
 interface ResultRow {
@@ -170,7 +171,7 @@ export function createRewardService({ db, events, now = Date.now }: RewardServic
   `);
   const confirmClaim = db.prepare('UPDATE claims SET claimed_at_ms = ? WHERE id = ? AND claimed_at_ms IS NULL');
   const selectSession = db.prepare(
-    'SELECT session_id, player_token_hash, participant_id, event_id FROM sessions WHERE session_id = ?',
+    'SELECT session_id, player_token_hash, participant_id, event_id, attempt FROM sessions WHERE session_id = ?',
   );
   const selectResult = db.prepare('SELECT outcome, score FROM results WHERE session_id = ?');
 
@@ -332,6 +333,9 @@ export function createRewardService({ db, events, now = Date.now }: RewardServic
 
       const result = selectResult.get(session.session_id) as ResultRow | undefined;
       if (result?.outcome !== 'won') throw new BoothError('NOT_ELIGIBLE', 'Only a solved round can claim a reward');
+      if (session.attempt !== 1) {
+        throw new BoothError('NOT_ELIGIBLE', 'Only the first attempt of a participant can claim a reward');
+      }
       if (!session.participant_id) {
         throw new BoothError('NOT_ELIGIBLE', 'The round was played without a participantId');
       }

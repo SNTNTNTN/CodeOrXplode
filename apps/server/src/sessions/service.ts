@@ -18,7 +18,6 @@ import { isUniqueConstraintError, withTransaction, type Db } from '../database/i
 import { toRoundSettings, type EventService } from '../events/index.js';
 import {
   ContinuationPayloadError,
-  parseContinuationPayload,
   parseOfflineActions,
   type OfflineActionInput,
 } from './offline-continuation.js';
@@ -77,6 +76,7 @@ export interface SessionView {
   readonly sessionId: string;
   readonly eventId: string | null;
   readonly nickname: string;
+  readonly attempt: number | null;
   readonly difficulty: Difficulty;
   readonly status: SessionStatus;
   readonly engineVersion: string;
@@ -151,7 +151,9 @@ interface SessionRow {
   status: 'active' | 'won' | 'lost' | 'abandoned';
   state: string;
   player_token_hash: string;
+  participant_id: string | null;
   nickname: string;
+  attempt: number | null;
   difficulty: Difficulty;
   settings: string | null;
 }
@@ -162,7 +164,9 @@ interface LoadedSession {
   readonly eventId: string | null;
   readonly dbStatus: SessionRow['status'];
   readonly tokenHash: string;
+  readonly participantId: string | null;
   readonly nickname: string;
+  readonly attempt: number | null;
   readonly difficulty: Difficulty;
   readonly settings: SessionSettings | null;
   readonly round: RoundState;
@@ -273,7 +277,8 @@ export function createSessionService(options: SessionServiceOptions) {
   const timers = new Map<string, NodeJS.Timeout>();
 
   const selectSession = db.prepare(
-    'SELECT session_id, seed, event_id, status, state, player_token_hash, nickname, difficulty, settings FROM sessions WHERE session_id = ?',
+    `SELECT session_id, seed, event_id, status, state, player_token_hash, participant_id, nickname, attempt, difficulty, settings
+     FROM sessions WHERE session_id = ?`,
   );
   const selectActiveSessionIds = db.prepare("SELECT session_id FROM sessions WHERE status = 'active' ORDER BY id");
   const selectActiveSessionIdsByEvent = db.prepare(
@@ -292,6 +297,12 @@ export function createSessionService(options: SessionServiceOptions) {
     SET state = @state, revision = @revision, status = @status, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
     WHERE session_id = @sessionId
   `);
+  const countPreviousAttempts = db.prepare(`
+    SELECT COUNT(*) AS count FROM sessions
+    WHERE event_id IS @eventId AND session_id <> @sessionId AND attempt IS NOT NULL
+      AND (lower(trim(nickname)) = lower(trim(@nickname)) OR (@participantId IS NOT NULL AND participant_id = @participantId))
+  `);
+  const assignAttempt = db.prepare('UPDATE sessions SET attempt = @attempt WHERE session_id = @sessionId AND attempt IS NULL');
   const abandonSession = db.prepare(
     "UPDATE sessions SET status = 'abandoned', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE session_id = ?",
   );
@@ -319,7 +330,9 @@ export function createSessionService(options: SessionServiceOptions) {
       eventId: row.event_id === null ? null : String(row.event_id),
       dbStatus: row.status,
       tokenHash: row.player_token_hash,
+      participantId: row.participant_id,
       nickname: row.nickname,
+      attempt: row.attempt,
       difficulty: row.difficulty,
       settings: row.settings ? (JSON.parse(row.settings) as SessionSettings) : null,
       round: state.round,
@@ -341,6 +354,7 @@ export function createSessionService(options: SessionServiceOptions) {
       sessionId: session.sessionId,
       eventId: session.eventId,
       nickname: session.nickname,
+      attempt: session.attempt,
       difficulty: session.difficulty,
       status: abandoned ? 'abandoned' : round.status,
       engineVersion: publicSnapshot.engineVersion,
@@ -364,6 +378,19 @@ export function createSessionService(options: SessionServiceOptions) {
       ? (session.settings ?? baseSettings).strikePenaltyMs
       : round.settings.strikePenaltyMs;
     return { ...toView(session), offline: { seed: session.seed, strikePenaltyMs } };
+  }
+
+  function withAttempt(session: LoadedSession): LoadedSession {
+    if (session.attempt !== null) return session;
+    const previous = countPreviousAttempts.get({
+      eventId: session.eventId === null ? null : Number(session.eventId),
+      sessionId: session.sessionId,
+      nickname: session.nickname,
+      participantId: session.participantId,
+    }) as { count: number };
+    const attempt = previous.count + 1;
+    assignAttempt.run({ attempt, sessionId: session.sessionId });
+    return { ...session, attempt };
   }
 
   function save(session: LoadedSession, round: RoundState): LoadedSession {
@@ -552,7 +579,7 @@ export function createSessionService(options: SessionServiceOptions) {
         now: now(),
         settings: { ...(current.settings ?? baseSettings), difficulty: current.difficulty },
       });
-      return { session: save(current, next), events: describeTransition(current.round, next) };
+      return { session: save(withAttempt(current), next), events: describeTransition(current.round, next) };
     });
     scheduleDeadline(session);
     const update = { sessionId: session.sessionId, session: toView(session), events };
@@ -741,17 +768,6 @@ export function createSessionService(options: SessionServiceOptions) {
     return toPlayerView(load(session.sessionId));
   }
 
-  function importOfflinePayload(payload: unknown): SessionView {
-    let parsed;
-    try {
-      parsed = parseContinuationPayload(payload);
-    } catch (error) {
-      if (error instanceof ContinuationPayloadError) throw new SessionError('INVALID_INPUT', error.message);
-      throw error;
-    }
-    return applyOfflineActions(load(parsed.sessionId).sessionId, parsed.actions).session;
-  }
-
   function reset(sessionId: unknown): SessionUpdate {
     const session = withTransaction(db, () => {
       const current = load(sessionId);
@@ -798,7 +814,6 @@ export function createSessionService(options: SessionServiceOptions) {
     start,
     submitAction,
     submitOfflineActions,
-    importOfflinePayload,
     reset,
     expireIfDue,
     resumeActiveSessions,
