@@ -10,6 +10,7 @@ export {
   PLAYER_PATHS,
   buildJoinPath,
   buildLobbyPath,
+  buildResultPath,
   readGameNavigationState,
 } from './player-paths.js';
 export type { GameNavigationState } from './player-paths.js';
@@ -32,6 +33,10 @@ export type {
 export { GameScreen } from './screen/GameScreen.js';
 export type { GameScreenProps } from './screen/GameScreen.js';
 export { RoundGameScreen, RoundLoading } from './screen/RoundGameScreen.js';
+export { ResultScreen } from './result/ResultScreen.js';
+export type { ResultScreenProps } from './result/ResultScreen.js';
+export { fetchRoundResult, toRoundResultSummary } from './result/round-result.js';
+export type { RoundResultOutcome, RoundResultSummary } from './result/round-result.js';
 export { PLAYABLE_MODULE_IDS } from './round/playable-modules.js';
 export { SEED_PARAM, createRoundSeed, resolveRoundSeed } from './round/round-seed.js';
 export {

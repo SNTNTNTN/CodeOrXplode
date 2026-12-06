@@ -6,6 +6,7 @@ import { JoinPage } from './JoinPage';
 import { LeaderboardPage } from './LeaderboardPage';
 import { LobbyPage } from './LobbyPage';
 import { PlayPage } from './PlayPage';
+import { ResultPage } from './ResultPage';
 import { SpectatorPage } from './SpectatorPage';
 
 export const appRoutes: RouteObject[] = [
@@ -15,6 +16,7 @@ export const appRoutes: RouteObject[] = [
   { path: 'join/:code', element: <JoinPage /> },
   { path: 'lobby/:sessionId', element: <LobbyPage /> },
   { path: 'game', element: <GamePage /> },
+  { path: 'result/:sessionId', element: <ResultPage /> },
   { path: 'admin', element: <AdminPage /> },
   { path: 'leaderboard', element: <LeaderboardPage /> },
   { path: 'spectator', element: <SpectatorPage /> },

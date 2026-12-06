@@ -3,7 +3,12 @@ export const PLAYER_PATHS = {
   setup: '/play',
   join: '/join',
   game: '/game',
+  result: '/result',
 } as const;
+
+export function buildResultPath(sessionId: string): string {
+  return `${PLAYER_PATHS.result}/${encodeURIComponent(sessionId)}`;
+}
 
 export const LOBBY_PARTICIPANT_PARAM = 'participant';
 

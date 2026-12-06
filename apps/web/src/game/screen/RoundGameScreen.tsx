@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router';
+import { buildResultPath } from '../player-paths.js';
 import type { OfflineRoundSource, OnlineRoundSource, RoundSource } from '../round/round-bootstrap.js';
 import { clearActiveRounds } from '../round/round-storage.js';
 import { useOfflineRound } from '../round/useOfflineRound.js';
@@ -21,6 +24,24 @@ function OnlineGameScreen({ source, ...options }: ScreenOptions & { readonly sou
     clock: options.clock,
   });
   const preparation = useOfflinePreparation(source.storage, source.ticketRequest);
+  const navigate = useNavigate();
+  const serverFinished = controller.model.status === 'solved' || controller.model.status === 'failed';
+
+  useEffect(() => {
+    if (!serverFinished) {
+      return;
+    }
+    let cancelled = false;
+    void clearActiveRounds(source.storage)
+      .catch(() => undefined)
+      .then(() => {
+        if (!cancelled) navigate(buildResultPath(source.sessionId), { replace: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [serverFinished, navigate, source.storage, source.sessionId]);
+
   return <GameScreen {...options} controller={controller} preparation={preparation} onPlayAgain={() => void clearActiveRounds(source.storage)} />;
 }
 
