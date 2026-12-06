@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { syncPendingOfflineResults } from '../offline/index.js';
 import { MockAdapterNotice } from './MockAdapterNotice.js';
 import { JOIN_CODE_LENGTH, NICKNAME_MAX_LENGTH } from './player-input.js';
-import { PLAYER_PATHS } from './player-paths.js';
+import { PLAYER_PATHS, type GameNavigationState } from './player-paths.js';
 import { PlayerShell } from './PlayerShell.js';
 import {
   createSetupForm,
@@ -89,6 +89,11 @@ export function PlayerSetupScreen({ initialJoinCode }: PlayerSetupScreenProps) {
     setErrors({});
     setSubmitting(true);
     try {
+      if (validation.request.kind === 'create') {
+        const state: GameNavigationState = { fresh: true, nickname: validation.request.nickname };
+        navigate(PLAYER_PATHS.game, { state });
+        return;
+      }
       navigate(await submitSetupRequest(adapter, validation.request));
     } catch (error) {
       setSubmitError(error instanceof SessionAdapterError ? error.message : 'Could not reach the game session. Try again.');

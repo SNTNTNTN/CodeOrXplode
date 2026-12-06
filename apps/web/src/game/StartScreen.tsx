@@ -1,10 +1,9 @@
 import { Link } from 'react-router';
-import { PLAYER_PATHS, type GameNavigationState } from './player-paths.js';
+import { PLAYER_PATHS } from './player-paths.js';
 import { PlayerShell, TimerText } from './PlayerShell.js';
 import './start-screen.css';
 
 const STEPS = ['Pick a nickname', 'Get ready', 'Defuse all modules before time runs out'] as const;
-const NEW_ROUND_STATE: GameNavigationState = { fresh: true, nickname: null };
 
 export function StartScreen() {
   return (
@@ -36,7 +35,7 @@ export function StartScreen() {
       </section>
 
       <nav aria-label="Start" className="player-section start-screen-actions">
-        <Link to={PLAYER_PATHS.game} state={NEW_ROUND_STATE} className="player-button">
+        <Link to={PLAYER_PATHS.setup} className="player-button">
           Start playing
         </Link>
       </nav>
