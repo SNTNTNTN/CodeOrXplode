@@ -111,11 +111,15 @@ export function createRoundReducer(
     }
     const next = {
       ...round, snapshot: result.snapshot, lastEventAt: event.now,
+      deadline: result.hit ? round.deadline : round.deadline - round.settings.strikePenaltyMs,
       strikes: round.strikes + Number(!result.hit), actionIds: [...round.actionIds, action.actionId],
       solvedModuleIds: result.solved ? [...round.solvedModuleIds, action.moduleId] : round.solvedModuleIds,
     };
     if (next.strikes >= round.settings.maxStrikes) {
       return finishRound(next, event.now, 'max-strikes');
+    }
+    if (event.now >= next.deadline) {
+      return finishRound(next, event.now, 'expired');
     }
     if (next.solvedModuleIds.length === next.snapshot.modules.length) {
       return finishRound(next, event.now, 'completed');

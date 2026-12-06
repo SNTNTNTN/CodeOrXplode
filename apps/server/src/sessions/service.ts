@@ -593,6 +593,7 @@ export function createSessionService(options: SessionServiceOptions) {
       evaluateAction(load(sessionId), { actionId, moduleId, revision, payload: input.payload }),
     );
     if (stored.dbStatus !== 'active') cancelTimer(stored.sessionId);
+    else if (outcome.accepted) scheduleDeadline(stored);
     if (outcome.events.length > 0) {
       publish({ sessionId: outcome.sessionId, session: outcome.session, events: outcome.events });
     }
