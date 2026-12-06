@@ -1,9 +1,10 @@
 import { Link } from 'react-router';
 import jetbrainsMonoWhite from '../spectator/assets/jetbrains-mono-white.svg';
-import { PLAYER_PATHS } from './player-paths.js';
+import { PLAYER_PATHS, type GameNavigationState } from './player-paths.js';
 import './start-screen.css';
 
 const STEPS = ['Pick a nickname', 'Get ready', 'Defuse all modules before time runs out'] as const;
+const NEW_ROUND_STATE: GameNavigationState = { fresh: true, nickname: null };
 
 export function StartScreen() {
   return (
@@ -46,7 +47,7 @@ export function StartScreen() {
         </section>
 
         <nav aria-label="Start" className="start-screen-section start-screen-actions">
-          <Link to={PLAYER_PATHS.setup} className="start-screen-button">
+          <Link to={PLAYER_PATHS.game} state={NEW_ROUND_STATE} className="start-screen-button">
             Start playing
           </Link>
         </nav>

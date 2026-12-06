@@ -30,6 +30,7 @@ import {
   validateNewEventName,
   validateRewardPolicyUpdate,
 } from './settings-validation';
+import { PLAYER_PATHS } from '../game/player-paths';
 
 interface StoredResult {
   readonly resultId: string;
@@ -503,7 +504,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     return {
       eventId: current.summary.eventId,
       eventName: current.settings.eventName,
-      joinPath: '/play',
+      joinPath: PLAYER_PATHS.start,
       serverTimeMs: nowMs(),
       connectionState,
       featuredSessionId: featured?.sessionId ?? null,
