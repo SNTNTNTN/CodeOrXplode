@@ -16,7 +16,7 @@ export function validateNickname(raw: string): InputValidation {
   const value = normalizeNickname(raw);
   const length = [...value].length;
   if (length === 0) {
-    return { ok: false, error: 'Enter a nickname or team name.' };
+    return { ok: false, error: 'Enter a nickname.' };
   }
   if (length < NICKNAME_MIN_LENGTH) {
     return { ok: false, error: `Use at least ${NICKNAME_MIN_LENGTH} characters.` };

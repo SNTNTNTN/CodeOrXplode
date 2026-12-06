@@ -1,7 +1,6 @@
 import { useEffect, useId, useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { syncPendingOfflineResults } from '../offline/index.js';
-import { MockAdapterNotice } from './MockAdapterNotice.js';
 import { JOIN_CODE_LENGTH, NICKNAME_MAX_LENGTH } from './player-input.js';
 import { buildEventPath, PLAYER_PATHS, type GameNavigationState } from './player-paths.js';
 import { PlayerShell } from './PlayerShell.js';
@@ -109,11 +108,10 @@ export function PlayerSetupScreen({ eventId, eventName, initialJoinCode }: Playe
         {eventName ? <p className="player-label">{eventName}</p> : null}
         <h1 id="setup-title" className="player-setup-headline">New round</h1>
         <p className="player-setup-subline">Tell the device who is defusing it.</p>
-        <MockAdapterNotice adapter={adapter} />
       </section>
       <form noValidate onSubmit={handleSubmit} className="player-section player-setup-form">
         <SetupField
-          label="Nickname or team name"
+          label="Nickname"
           name="nickname"
           autoComplete="nickname"
           autoCapitalize="words"
