@@ -174,9 +174,8 @@ export function detectRoundCue(previous: RoundModel, next: RoundModel): GameSoun
   if (previous === next || previous.sessionId !== next.sessionId) {
     return null;
   }
-  const finished = next.status === 'solved' || next.status === 'failed';
-  if (finished) {
-    return previous.status === 'playing' ? (next.status === 'solved' ? 'win' : 'loss') : null;
+  if (next.status === 'solved' || next.status === 'failed') {
+    return null;
   }
   if (next.strikes > previous.strikes) {
     return 'strike';
@@ -185,6 +184,16 @@ export function detectRoundCue(previous: RoundModel, next: RoundModel): GameSoun
     return 'solved';
   }
   return next.revision > previous.revision ? 'hit' : null;
+}
+
+export function detectFinishCue(previous: GameRoundStatus, next: GameRoundStatus): GameSoundCue | null {
+  if (previous !== 'playing') {
+    return null;
+  }
+  if (next === 'solved') {
+    return 'defused';
+  }
+  return next === 'failed' ? 'exploded' : null;
 }
 
 export function toModuleOutcome(previous: RoundModel, next: RoundModel, accepted: boolean): ModuleAttempt['outcome'] {

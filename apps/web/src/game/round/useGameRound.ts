@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { detectRoundCue, getGameRoundView, type RoundModel } from './game-round.js';
+import { detectFinishCue, detectRoundCue, getGameRoundView, type RoundModel } from './game-round.js';
 import { createGameSoundPlayer, readStoredMute, storeMute, type GameSoundPlayer } from './game-sound.js';
 
 export const ROUND_TICK_MS = 250;
@@ -41,6 +41,15 @@ export function useGameRound(model: RoundModel, { clock = Date.now, soundPlayer 
   }, []);
 
   const view = useMemo(() => getGameRoundView(model, now), [model, now]);
+  const previousStatus = useRef(view.status);
+
+  useEffect(() => {
+    const cue = detectFinishCue(previousStatus.current, view.status);
+    previousStatus.current = view.status;
+    if (cue && !muted) {
+      player.play(cue);
+    }
+  }, [view.status, muted, player]);
 
   return { view, muted, toggleMuted };
 }
