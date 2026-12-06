@@ -1,6 +1,7 @@
-import { MIN_TOUCH_TARGET_PX, THEME } from '@codeorxplode/ui';
+import { MIN_TOUCH_TARGET_PX } from '@codeorxplode/ui';
+import { BRAND_TOKENS } from '../theme/brand-tokens.js';
 import { FACE_LABELS, getAdjacentFace, type DeviceFace } from './device-faces.js';
-import { countSolved, type SceneLayout } from './scene-layout.js';
+import type { SceneLayout } from './scene-layout.js';
 
 export interface FaceNavigationControlsProps {
   readonly layout: SceneLayout;
@@ -12,10 +13,10 @@ export interface FaceNavigationControlsProps {
 const buttonBase = {
   minWidth: MIN_TOUCH_TARGET_PX,
   minHeight: MIN_TOUCH_TARGET_PX,
-  borderRadius: 8,
-  border: `1px solid ${THEME.border}`,
-  background: THEME.surface,
-  color: THEME.text,
+  borderRadius: 4,
+  border: `1px solid ${BRAND_TOKENS.border}`,
+  background: BRAND_TOKENS.surface,
+  color: BRAND_TOKENS.text,
   fontWeight: 600,
   cursor: 'pointer',
 } as const;
@@ -28,7 +29,7 @@ export function FaceNavigationControls({ layout, face, disabled, onSelectFace }:
   return (
     <nav
       aria-label="Device faces"
-      style={{ display: 'grid', gridTemplateColumns: `${MIN_TOUCH_TARGET_PX}px minmax(0, 1fr) ${MIN_TOUCH_TARGET_PX}px`, gap: 8, alignItems: 'center', width: '100%' }}
+      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, width: '100%' }}
     >
       <button
         type="button"
@@ -39,37 +40,6 @@ export function FaceNavigationControls({ layout, face, disabled, onSelectFace }:
       >
         ‹
       </button>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6, minWidth: 0 }}>
-        {layout.faces.map((candidate) => {
-          const modules = layout.modulesByFace[candidate];
-          const selected = candidate === face;
-          return (
-            <button
-              key={candidate}
-              type="button"
-              data-face={candidate}
-              aria-pressed={selected}
-              aria-label={modules.length > 0 ? `${FACE_LABELS[candidate]} face, ${countSolved(modules)} of ${modules.length} solved` : `${FACE_LABELS[candidate]} face`}
-              disabled={disabled}
-              onClick={() => onSelectFace(candidate)}
-              style={{
-                ...buttonBase,
-                padding: '4px 10px',
-                fontSize: 14,
-                border: `${selected ? 2 : 1}px solid ${selected ? THEME.accent : THEME.border}`,
-                background: selected ? THEME.surfaceRaised : THEME.surface,
-              }}
-            >
-              {FACE_LABELS[candidate]}
-              {modules.length > 0 ? (
-                <span style={{ marginLeft: 6, fontFamily: THEME.fontMono, color: THEME.textMuted }}>
-                  {countSolved(modules)}/{modules.length}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
       <button
         type="button"
         aria-label={next ? `Next face: ${FACE_LABELS[next]}` : 'Next face'}

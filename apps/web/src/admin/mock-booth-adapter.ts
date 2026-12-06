@@ -31,6 +31,7 @@ import {
   validateNewEventName,
   validateRewardPolicyUpdate,
 } from './settings-validation';
+import { PLAYER_PATHS } from '../game/player-paths';
 
 interface StoredResult {
   readonly resultId: string;
@@ -227,13 +228,13 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     {
       summary: {
         eventId: initialEventId,
-        eventName: 'JetBrains BoothBait Demo',
+        eventName: 'CodeOrXplode',
         status: 'active',
         createdAtMs: INITIAL_BASE_TIME_MS,
       },
       settings: {
         eventId: initialEventId,
-        eventName: 'JetBrains BoothBait Demo',
+        eventName: 'CodeOrXplode',
         durationMs: 180_000,
         difficulty: 'normal',
         activeModuleTypes: [...GAME_MODULE_IDS],
@@ -516,7 +517,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     return {
       eventId: target.summary.eventId,
       eventName: target.settings.eventName,
-      joinPath: '/play',
+      joinPath: PLAYER_PATHS.start,
       serverTimeMs: nowMs(),
       connectionState,
       featuredSessionId: featured?.sessionId ?? null,

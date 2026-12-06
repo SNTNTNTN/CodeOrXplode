@@ -1,5 +1,5 @@
-import { THEME } from '@codeorxplode/ui';
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { BRAND_TOKENS } from '../theme/brand-tokens.js';
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { FaceDecals } from './FaceDecal.js';
 import { Device2DView } from './Device2DView.js';
 import { DeviceCss3DView } from './DeviceCss3DView.js';
@@ -25,6 +25,23 @@ export interface DeviceSceneProps {
 }
 
 const NO_DECALS: FaceDecals = {};
+const SWIPE_THRESHOLD_PX = 32;
+
+interface SwipeStart {
+  readonly pointerId: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+function getSwipeKey(deltaX: number, deltaY: number): string | null {
+  if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < SWIPE_THRESHOLD_PX) {
+    return null;
+  }
+  if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+    return deltaX < 0 ? 'ArrowRight' : 'ArrowLeft';
+  }
+  return deltaY < 0 ? 'ArrowDown' : 'ArrowUp';
+}
 
 export function DeviceScene({
   placements,
@@ -48,6 +65,8 @@ export function DeviceScene({
   const mode = resolveRenderMode(renderMode, webglSupported);
   const navigation = useFaceNavigation(layout.faces, mode === '3d' && !reducedMotion ? transitionMs : 0);
   const face = navigation.state.face;
+  const swipeStartRef = useRef<SwipeStart | null>(null);
+  const suppressClickRef = useRef(false);
 
   const handleSelectFace = (target: DeviceFace) => {
     if (!disabled && navigation.goToFace(target).outcome === 'started') {
@@ -73,6 +92,35 @@ export function DeviceScene({
     }
   };
 
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    swipeStartRef.current = event.isPrimary ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY } : null;
+    suppressClickRef.current = false;
+  };
+
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (start === null || start.pointerId !== event.pointerId || face === null || disabled) {
+      return;
+    }
+    const key = getSwipeKey(event.clientX - start.x, event.clientY - start.y);
+    const target = key === null ? null : getFaceForKey(layout.faces, face, key);
+    if (key !== null) {
+      suppressClickRef.current = true;
+    }
+    if (target !== null) {
+      handleSelectFace(target);
+    }
+  };
+
+  const handleClickCapture = (event: MouseEvent<HTMLDivElement>) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
   const rendererProps: DeviceRendererProps = {
     layout,
     decals,
@@ -90,15 +138,26 @@ export function DeviceScene({
       aria-disabled={disabled || undefined}
       data-scene-mode={mode}
       onKeyDown={handleKeyDown}
-      style={{ width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12, color: THEME.text }}
+      style={{ width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12, color: BRAND_TOKENS.text }}
     >
       {face === null ? (
-        <p role="status" style={{ margin: 0, color: THEME.textMuted }}>No modules are placed on this device.</p>
+        <p role="status" style={{ margin: 0, color: BRAND_TOKENS.textMuted }}>No modules are placed on this device.</p>
       ) : (
         <>
-          {mode === '3d' ? <DeviceCss3DView {...rendererProps} /> : <Device2DView {...rendererProps} />}
+          <div
+            data-testid="device-swipe-area"
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={() => {
+              swipeStartRef.current = null;
+            }}
+            onClickCapture={handleClickCapture}
+            style={{ width: '100%', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}
+          >
+            {mode === '3d' ? <DeviceCss3DView {...rendererProps} /> : <Device2DView {...rendererProps} />}
+          </div>
           {mode === '2d' && renderMode === 'auto' ? (
-            <p style={{ margin: 0, color: THEME.textMuted, fontSize: 13, textAlign: 'center' }}>2D view: 3D graphics are not available on this device.</p>
+            <p style={{ margin: 0, color: BRAND_TOKENS.textMuted, fontSize: 13, textAlign: 'center' }}>2D view: 3D graphics are not available on this device.</p>
           ) : null}
           <FaceNavigationControls layout={layout} face={face} disabled={disabled} onSelectFace={handleSelectFace} />
         </>

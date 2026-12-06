@@ -54,7 +54,7 @@ export function validateSetupForm(form: SetupForm): SetupValidation {
 
 export function getSubmitLabel(form: SetupForm): string {
   if (form.mode === 'solo') {
-    return 'Continue to round setup';
+    return 'Start round';
   }
   return form.duoAction === 'join' ? 'Join Duo session' : 'Create Duo session';
 }

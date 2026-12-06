@@ -1,18 +1,8 @@
 import { PRODUCT_NAMES, type Product } from '../../../../../packages/game-engine/modules/whack-an-ide/rules.js';
 import { JetBrainsLogo } from '../jetbrains-logo/JetBrainsLogo.js';
 
-type LogoStyle = { readonly initials: string; readonly colors: readonly string[] };
-
-const LOGO_STYLES: Readonly<Record<Product, LogoStyle>> = {
-  rider: { initials: 'RD', colors: ['#c90f5e', '#077cfb', '#fdb60d'] },
-  clion: { initials: 'CL', colors: ['#21d789', '#009ae5', '#ed358c'] },
-  goland: { initials: 'GO', colors: ['#0670c7', '#a95eff', '#3bea62'] },
-  phpstorm: { initials: 'PS', colors: ['#b345f1', '#765af8', '#ff318c'] },
-  rubymine: { initials: 'RM', colors: ['#fe2857', '#fc801d', '#9039d0'] },
-};
-
 export function ProductLogo({ product, size = 64, fluid = false }: { readonly product: Product; readonly size?: number; readonly fluid?: boolean }) {
-  return <JetBrainsLogo id={`product-${product}`} size={size} fluid={fluid} {...LOGO_STYLES[product]} />;
+  return <JetBrainsLogo product={product} size={size} fluid={fluid} />;
 }
 
 export function ProductSticker({ product }: { readonly product: Product }) {

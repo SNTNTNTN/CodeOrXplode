@@ -6,6 +6,7 @@ import type {
   SpectatorSessionSummary,
   SpectatorSnapshot,
 } from '../admin/booth-contract';
+import { PLAYER_PATHS } from '../game/player-paths';
 
 export interface ServerSpectatorSession {
   readonly sessionId: string;
@@ -202,7 +203,7 @@ export async function fetchLiveSpectatorSnapshot(
   return {
     eventId,
     eventName,
-    joinPath: '/play',
+    joinPath: PLAYER_PATHS.start,
     serverTimeMs,
     connectionState: 'live',
     featuredSessionId: featured?.sessionId ?? null,
