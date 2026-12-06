@@ -4,6 +4,23 @@ A booth game for the JetBrains BoothBait hackathon. A stylized device is about t
 
 Rounds are short (about three minutes), use a fresh random seed each time and draw a random set of modules, so a second round never looks like the first.
 
+## Getting started
+
+Requires **Node 20 LTS** (see [`.nvmrc`](./.nvmrc); `better-sqlite3` compiles native bindings against Node 20).
+
+```bash
+npm ci
+npm start
+```
+
+`npm start` builds every workspace (`shared`, `game-engine`, `ui`, `server`, `web`) and starts `apps/server` on port `3000`. It serves the built PWA, API, Socket.IO and `/health` from one process and prints both `http://localhost:3000` and your LAN address `http://<lan-ip>:3000` (with `/admin`, `/leaderboard` and `/spectator` on the same port).
+
+- Restart without rebuilding: `npm run start -w @codeorxplode/server`
+- Development mode with hot reload (server on `3000`, Vite on `5173`): `npm run dev`
+- Type check and tests across all workspaces: `npm run lint` and `npm test` (run `npm run build` once first so internal `.d.ts` files exist)
+
+For `.env` settings (`ADMIN_PASSWORD`, `PORT`, `TLS_CERT`/`TLS_KEY`), SQLite backups and running the booth on LAN/hotspot, see [deployment/README.md](./deployment/README.md) and [deployment/operator-guide.md](./deployment/operator-guide.md).
+
 ## Architecture
 
 The repository is an npm workspaces monorepo written in strict TypeScript. One Node server owns the game state, and every screen is a route of a single React PWA.
