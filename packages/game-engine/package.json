@@ -17,6 +17,10 @@
     "./function-shooter": {
       "types": "./dist/modules/function-shooter/index.d.ts",
       "default": "./dist/modules/function-shooter/index.js"
+    },
+    "./tech-questions": {
+      "types": "./dist/modules/tech-questions/index.d.ts",
+      "default": "./dist/modules/tech-questions/index.js"
     }
   },
   "scripts": {

@@ -1,0 +1,383 @@
+[
+  {
+    "id": "sc-search-everywhere",
+    "category": "shortcut",
+    "difficulty": 1,
+    "text": "Which IntelliJ shortcut opens Search Everywhere?",
+    "options": [
+      { "id": "a", "text": "Double Shift", "textMac": "⇧⇧" },
+      { "id": "b", "text": "Ctrl+F", "textMac": "⌘F" },
+      { "id": "c", "text": "Ctrl+E", "textMac": "⌘E" },
+      { "id": "d", "text": "Alt+F7", "textMac": "⌥F7" }
+    ],
+    "answerId": "a"
+  },
+  {
+    "id": "sc-quick-fix",
+    "category": "shortcut",
+    "difficulty": 1,
+    "text": "Which IntelliJ shortcut shows quick-fixes and context actions?",
+    "options": [
+      { "id": "a", "text": "Ctrl+Space", "textMac": "⌃Space" },
+      { "id": "b", "text": "Alt+Enter", "textMac": "⌥⏎" },
+      { "id": "c", "text": "Shift+F10", "textMac": "⌃R" },
+      { "id": "d", "text": "Ctrl+Alt+L", "textMac": "⌥⌘L" }
+    ],
+    "answerId": "b"
+  },
+  {
+    "id": "rx-three-digits",
+    "category": "regex",
+    "difficulty": 1,
+    "text": "Which string matches this regex?",
+    "code": "^\\d{3}$",
+    "options": [
+      { "id": "a", "text": "12a" },
+      { "id": "b", "text": "1234" },
+      { "id": "c", "text": "123" },
+      { "id": "d", "text": " 123" }
+    ],
+    "answerId": "c"
+  },
+  {
+    "id": "rx-colour",
+    "category": "regex",
+    "difficulty": 2,
+    "text": "Which string matches this regex?",
+    "code": "^colou?r$",
+    "options": [
+      { "id": "a", "text": "colr" },
+      { "id": "b", "text": "colour" },
+      { "id": "c", "text": "colouur" },
+      { "id": "d", "text": "Colour" }
+    ],
+    "answerId": "b"
+  },
+  {
+    "id": "rx-whitespace",
+    "category": "regex",
+    "difficulty": 1,
+    "text": "What does \\s match in a regex?",
+    "options": [
+      { "id": "a", "text": "Any letter" },
+      { "id": "b", "text": "A digit" },
+      { "id": "c", "text": "A whitespace character" },
+      { "id": "d", "text": "The letter s" }
+    ],
+    "answerId": "c"
+  },
+  {
+    "id": "rx-starts-with",
+    "category": "regex",
+    "difficulty": 1,
+    "text": "Which string matches this regex?",
+    "code": "^cat",
+    "options": [
+      { "id": "a", "text": "a cat" },
+      { "id": "b", "text": "cat food" },
+      { "id": "c", "text": "Cat" },
+      { "id": "d", "text": "the cat" }
+    ],
+    "answerId": "b",
+    "explanation": "^ anchors the match to the start of the string."
+  },
+  {
+    "id": "rx-ends-with",
+    "category": "regex",
+    "difficulty": 1,
+    "text": "Which string matches this regex?",
+    "code": "ing$",
+    "options": [
+      { "id": "a", "text": "ingot" },
+      { "id": "b", "text": "rings" },
+      { "id": "c", "text": "running" },
+      { "id": "d", "text": "kingdom" }
+    ],
+    "answerId": "c",
+    "explanation": "$ anchors the match to the end of the string."
+  },
+  {
+    "id": "rx-only-digits",
+    "category": "regex",
+    "difficulty": 1,
+    "text": "Which string matches this regex?",
+    "code": "^\\d+$",
+    "options": [
+      { "id": "a", "text": "20 24" },
+      { "id": "b", "text": "2O24" },
+      { "id": "c", "text": "-42" },
+      { "id": "d", "text": "2024" }
+    ],
+    "answerId": "d",
+    "explanation": "\\d+ means one or more digits, and the anchors forbid anything else."
+  },
+  {
+    "id": "rx-any-char",
+    "category": "regex",
+    "difficulty": 1,
+    "text": "Which string matches this regex?",
+    "code": "^a.c$",
+    "options": [
+      { "id": "a", "text": "ac" },
+      { "id": "b", "text": "abc" },
+      { "id": "c", "text": "abbc" },
+      { "id": "d", "text": "abcd" }
+    ],
+    "answerId": "b",
+    "explanation": "The dot matches exactly one character."
+  },
+  {
+    "id": "rx-vowel",
+    "category": "regex",
+    "difficulty": 1,
+    "text": "Which string matches this regex?",
+    "code": "^[aeiou]$",
+    "options": [
+      { "id": "a", "text": "b" },
+      { "id": "b", "text": "ae" },
+      { "id": "c", "text": "e" },
+      { "id": "d", "text": "E" }
+    ],
+    "answerId": "c",
+    "explanation": "[aeiou] matches one lowercase vowel."
+  },
+  {
+    "id": "rx-star",
+    "category": "regex",
+    "difficulty": 2,
+    "text": "Which string matches this regex?",
+    "code": "^ab*$",
+    "options": [
+      { "id": "a", "text": "abbb" },
+      { "id": "b", "text": "ba" },
+      { "id": "c", "text": "abc" },
+      { "id": "d", "text": "bbb" }
+    ],
+    "answerId": "a",
+    "explanation": "b* means zero or more b characters after the a."
+  },
+  {
+    "id": "rx-plus-meaning",
+    "category": "regex",
+    "difficulty": 1,
+    "text": "What does this regex symbol mean after a character?",
+    "code": "+",
+    "options": [
+      { "id": "a", "text": "Zero or more times" },
+      { "id": "b", "text": "One or more times" },
+      { "id": "c", "text": "Zero or one time" },
+      { "id": "d", "text": "Exactly two times" }
+    ],
+    "answerId": "b"
+  },
+  {
+    "id": "rx-dot-meaning",
+    "category": "regex",
+    "difficulty": 1,
+    "text": "What does this regex symbol match?",
+    "code": ".",
+    "options": [
+      { "id": "a", "text": "Any single character" },
+      { "id": "b", "text": "Only a literal dot" },
+      { "id": "c", "text": "The end of the line" },
+      { "id": "d", "text": "Nothing" }
+    ],
+    "answerId": "a",
+    "explanation": "Escape it as \\. to match a literal dot."
+  },
+  {
+    "id": "rx-case-flag",
+    "category": "regex",
+    "difficulty": 2,
+    "text": "Which regex flag makes matching case-insensitive?",
+    "options": [
+      { "id": "a", "text": "g" },
+      { "id": "b", "text": "m" },
+      { "id": "c", "text": "i" },
+      { "id": "d", "text": "s" }
+    ],
+    "answerId": "c"
+  },
+  {
+    "id": "tr-https-port",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "Which port does HTTPS use by default?",
+    "options": [
+      { "id": "a", "text": "80" },
+      { "id": "b", "text": "443" },
+      { "id": "c", "text": "8080" },
+      { "id": "d", "text": "22" }
+    ],
+    "answerId": "b"
+  },
+  {
+    "id": "tr-binary-search",
+    "category": "trivia",
+    "difficulty": 2,
+    "text": "What is the time complexity of binary search on a sorted array?",
+    "options": [
+      { "id": "a", "text": "O(n)" },
+      { "id": "b", "text": "O(n log n)" },
+      { "id": "c", "text": "O(1)" },
+      { "id": "d", "text": "O(log n)" }
+    ],
+    "answerId": "d"
+  },
+  {
+    "id": "tr-git-new-branch",
+    "category": "trivia",
+    "difficulty": 2,
+    "text": "Which command creates a new branch and switches to it?",
+    "options": [
+      { "id": "a", "text": "git branch -m feature" },
+      { "id": "b", "text": "git checkout -b feature" },
+      { "id": "c", "text": "git commit -b feature" },
+      { "id": "d", "text": "git push -b feature" }
+    ],
+    "answerId": "b"
+  },
+  {
+    "id": "tr-http-404",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "Which HTTP status code means Not Found?",
+    "options": [
+      { "id": "a", "text": "200" },
+      { "id": "b", "text": "301" },
+      { "id": "c", "text": "404" },
+      { "id": "d", "text": "500" }
+    ],
+    "answerId": "c"
+  },
+  {
+    "id": "tr-css",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "What does CSS stand for?",
+    "options": [
+      { "id": "a", "text": "Cascading Style Sheets" },
+      { "id": "b", "text": "Computer Style System" },
+      { "id": "c", "text": "Creative Script Syntax" },
+      { "id": "d", "text": "Colour Sheet Standard" }
+    ],
+    "answerId": "a"
+  },
+  {
+    "id": "tr-json",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "What does JSON stand for?",
+    "options": [
+      { "id": "a", "text": "Java Serialized Object Notation" },
+      { "id": "b", "text": "JavaScript Object Notation" },
+      { "id": "c", "text": "Joint Syntax for Online Networks" },
+      { "id": "d", "text": "JavaScript Ordered Nodes" }
+    ],
+    "answerId": "b"
+  },
+  {
+    "id": "tr-ssh-port",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "Which port does SSH use by default?",
+    "options": [
+      { "id": "a", "text": "21" },
+      { "id": "b", "text": "22" },
+      { "id": "c", "text": "25" },
+      { "id": "d", "text": "80" }
+    ],
+    "answerId": "b"
+  },
+  {
+    "id": "tr-git-log",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "Which git command shows the commit history?",
+    "options": [
+      { "id": "a", "text": "git status" },
+      { "id": "b", "text": "git diff" },
+      { "id": "c", "text": "git log" },
+      { "id": "d", "text": "git history" }
+    ],
+    "answerId": "c"
+  },
+  {
+    "id": "tr-kotlin",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "Which company created Kotlin?",
+    "options": [
+      { "id": "a", "text": "Google" },
+      { "id": "b", "text": "Oracle" },
+      { "id": "c", "text": "Microsoft" },
+      { "id": "d", "text": "JetBrains" }
+    ],
+    "answerId": "d"
+  },
+  {
+    "id": "tr-byte",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "How many bits are in a byte?",
+    "options": [
+      { "id": "a", "text": "4" },
+      { "id": "b", "text": "8" },
+      { "id": "c", "text": "16" },
+      { "id": "d", "text": "32" }
+    ],
+    "answerId": "b"
+  },
+  {
+    "id": "tr-sql-select",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "Which SQL keyword reads rows from a table?",
+    "options": [
+      { "id": "a", "text": "GET" },
+      { "id": "b", "text": "READ" },
+      { "id": "c", "text": "SELECT" },
+      { "id": "d", "text": "PULL" }
+    ],
+    "answerId": "c"
+  },
+  {
+    "id": "tr-dns",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "What does DNS turn domain names into?",
+    "options": [
+      { "id": "a", "text": "IP addresses" },
+      { "id": "b", "text": "Passwords" },
+      { "id": "c", "text": "File paths" },
+      { "id": "d", "text": "Email addresses" }
+    ],
+    "answerId": "a"
+  },
+  {
+    "id": "tr-first-index",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "In most programming languages, what is the index of the first array element?",
+    "options": [
+      { "id": "a", "text": "-1" },
+      { "id": "b", "text": "0" },
+      { "id": "c", "text": "1" },
+      { "id": "d", "text": "It is random" }
+    ],
+    "answerId": "b"
+  },
+  {
+    "id": "tr-html",
+    "category": "trivia",
+    "difficulty": 1,
+    "text": "What does HTML stand for?",
+    "options": [
+      { "id": "a", "text": "HyperText Markup Language" },
+      { "id": "b", "text": "High Transfer Machine Language" },
+      { "id": "c", "text": "Hyperlink Text Module Logic" },
+      { "id": "d", "text": "Home Tool Markup Language" }
+    ],
+    "answerId": "a"
+  }
+]

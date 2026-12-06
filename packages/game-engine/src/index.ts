@@ -5,6 +5,7 @@ import { holdButton } from '../modules/hold-button/definition.js';
 import { ideKeypad } from '../modules/ide-keypad/definition.js';
 import { letterLock } from '../modules/letter-lock/definition.js';
 import { productPool } from '../modules/product-pool/definition.js';
+import { techQuestions } from '../modules/tech-questions/definition.js';
 import { createPrng } from './prng.js';
 import { createRoundReducer } from './round.js';
 
@@ -216,6 +217,6 @@ const testModule: ModuleDefinition = {
   },
 };
 
-export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, functionShooter, holdButton, ideInspection, ideKeypad, letterLock, productPool];
+export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, functionShooter, holdButton, ideInspection, ideKeypad, letterLock, productPool, techQuestions];
 
 export const { generate, reduceAction, validate, getPublicState, reduceRound } = createEngine(DEFAULT_MODULE_DEFINITIONS);
