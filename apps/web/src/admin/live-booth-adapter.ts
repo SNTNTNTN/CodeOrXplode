@@ -68,7 +68,9 @@ interface ServerLeaderboardEntry {
   readonly playerName: string;
   readonly mode: 'solo';
   readonly difficulty: string;
+  readonly outcome?: 'solved' | 'failed';
   readonly solvedModules: number;
+  readonly totalModules?: number;
   readonly elapsedMs: number;
   readonly strikes: number;
   readonly penaltyMs: number;
@@ -133,9 +135,9 @@ function mapServerLeaderboardEntry(raw: ServerLeaderboardEntry): LeaderboardEntr
     playerName: raw.playerName,
     mode: raw.mode,
     difficulty: mapServerDifficulty(raw.difficulty),
-    outcome: 'solved',
+    outcome: raw.outcome ?? 'solved',
     solvedModules: raw.solvedModules,
-    totalModules: raw.solvedModules,
+    totalModules: raw.totalModules ?? raw.solvedModules,
     elapsedMs: raw.elapsedMs,
     strikes: raw.strikes,
     penaltyMs: raw.penaltyMs,
@@ -248,6 +250,7 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
   let cachedEvents: readonly EventSummary[] = [];
   let currentEventId = '1';
   let currentEventName = 'Code or Explode';
+  let currentDifficulty: DifficultyLevel = 'easy';
   let cachedTopRecord: LeaderboardEntry | null = null;
   let latestSnapshot: SpectatorSnapshot | null = null;
   const listeners = new Set<SpectatorListener>();
@@ -335,6 +338,7 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
     const settings = mapServerSettings(payload.settings);
     currentEventId = settings.eventId;
     currentEventName = settings.eventName;
+    currentDifficulty = settings.difficulty;
     if (selectedEventId === currentEventId) {
       selectedEventId = null;
     }
@@ -739,8 +743,8 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
 
     async getLeaderboard(query?: LeaderboardQuery): Promise<readonly LeaderboardEntry[]> {
       const rows = await fetchLeaderboardRows(query);
-      if (!query?.eventId && (!query?.difficulty || query.difficulty === 'normal')) {
-        cachedTopRecord = rows.find((row) => row.outcome === 'solved') ?? cachedTopRecord;
+      if (!query?.eventId && (!query?.difficulty || query.difficulty === currentDifficulty)) {
+        cachedTopRecord = rows.find((row) => row.outcome === 'solved') ?? null;
       }
       return rows;
     },

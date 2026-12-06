@@ -169,7 +169,7 @@ export function WhackAnIde({ publicState, onAction, outcome, active = true, disa
         </div>
         {!visible || solved ? null : (
           <p style={{ margin: 0, color: THEME.textMuted, fontSize: 13, textAlign: 'center' }}>
-            Logos stay up for half a second. Closing the module pauses the holes.
+            Logos stay up for one second. Closing the module pauses the holes.
           </p>
         )}
       </div>

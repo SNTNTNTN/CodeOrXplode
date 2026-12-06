@@ -13,7 +13,9 @@ export interface LeaderboardEntry {
   readonly playerName: string;
   readonly mode: 'solo';
   readonly difficulty: string;
+  readonly outcome: 'solved' | 'failed';
   readonly solvedModules: number;
+  readonly totalModules: number;
   readonly elapsedMs: number;
   readonly strikes: number;
   readonly penaltyMs: number;
@@ -52,6 +54,7 @@ interface ResultRow {
   id: number;
   session_id: string;
   event_id: number;
+  session_state: string | null;
   player_name: string | null;
   outcome: 'won' | 'lost' | 'abandoned';
   score: number;
@@ -67,14 +70,17 @@ interface ResultRow {
 }
 
 const RESULT_COLUMNS = `
-  SELECT r.id, r.session_id, s.event_id, r.player_name, r.outcome, r.score, r.time_ms, r.strikes, r.solved_modules,
-         r.difficulty, r.source, r.created_at, rw.name AS reward_name, c.claimed_at_ms, c.id IS NOT NULL AS has_claim
+  SELECT r.id, r.session_id, s.event_id, s.state AS session_state, r.player_name, r.outcome, r.score, r.time_ms,
+         r.strikes, r.solved_modules, r.difficulty, r.source, r.created_at, rw.name AS reward_name, c.claimed_at_ms,
+         c.id IS NOT NULL AS has_claim
   FROM results r
   JOIN sessions s ON s.session_id = r.session_id
   LEFT JOIN claims c ON c.session_id = r.session_id
   LEFT JOIN rewards rw ON rw.id = c.reward_id
 `;
 const RANK_ORDER = 'r.score ASC, r.strikes ASC, r.created_at ASC, r.session_id ASC';
+const LEADERBOARD_ORDER =
+  "CASE WHEN r.outcome = 'won' THEN 0 ELSE 1 END ASC, CASE WHEN r.outcome = 'won' THEN r.score ELSE -r.solved_modules END ASC, r.strikes ASC, r.created_at ASC, r.session_id ASC";
 const CSV_COLUMNS = [
   'rank',
   'completedAt',
@@ -117,6 +123,20 @@ function completedAtMs(row: ResultRow): number {
   return Date.parse(row.created_at.endsWith('Z') ? row.created_at : `${row.created_at}Z`);
 }
 
+function readTotalModules(sessionState: string | null, solvedModules: number): number {
+  if (!sessionState) return solvedModules;
+  try {
+    const parsed = JSON.parse(sessionState) as {
+      placements?: readonly unknown[];
+      round?: { snapshot?: { modules?: readonly unknown[] } };
+    };
+    const count = parsed.placements?.length ?? parsed.round?.snapshot?.modules?.length;
+    return typeof count === 'number' && count > 0 ? Math.max(count, solvedModules) : solvedModules;
+  } catch {
+    return solvedModules;
+  }
+}
+
 function toEntry(row: ResultRow, rank: number): LeaderboardEntry {
   return {
     rank,
@@ -126,7 +146,9 @@ function toEntry(row: ResultRow, rank: number): LeaderboardEntry {
     playerName: row.player_name ?? '',
     mode: 'solo',
     difficulty: row.difficulty ?? 'easy',
+    outcome: row.outcome === 'won' ? 'solved' : 'failed',
     solvedModules: row.solved_modules,
+    totalModules: readTotalModules(row.session_state, row.solved_modules),
     elapsedMs: row.time_ms,
     strikes: row.strikes,
     penaltyMs: Math.max(0, row.score - row.time_ms),
@@ -144,11 +166,11 @@ function csvCell(value: string | number): string {
 
 export function createLeaderboardService({ db, events }: LeaderboardServiceOptions) {
   const selectSolved = db.prepare(`${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome = 'won' ORDER BY ${RANK_ORDER}`);
-  const selectSolvedByDifficulty = db.prepare(
-    `${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome = 'won' AND r.difficulty = ? ORDER BY ${RANK_ORDER} LIMIT ?`,
+  const selectCompletedByDifficulty = db.prepare(
+    `${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome IN ('won', 'lost') AND r.difficulty = ? ORDER BY ${LEADERBOARD_ORDER} LIMIT ?`,
   );
-  const selectSolvedLimited = db.prepare(
-    `${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome = 'won' ORDER BY ${RANK_ORDER} LIMIT ?`,
+  const selectCompletedLimited = db.prepare(
+    `${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome IN ('won', 'lost') ORDER BY ${LEADERBOARD_ORDER} LIMIT ?`,
   );
   const selectAllResults = db.prepare(`${RESULT_COLUMNS} WHERE s.event_id = ? ORDER BY r.created_at ASC, r.id ASC`);
   const selectRoundCounts = db.prepare(`
@@ -177,7 +199,9 @@ export function createLeaderboardService({ db, events }: LeaderboardServiceOptio
     const difficulty = parseDifficulty(query.difficulty);
     const limit = parseLimit(query.limit);
     const rows = (
-      difficulty === null ? selectSolvedLimited.all(eventId, limit) : selectSolvedByDifficulty.all(eventId, difficulty, limit)
+      difficulty === null
+        ? selectCompletedLimited.all(eventId, limit)
+        : selectCompletedByDifficulty.all(eventId, difficulty, limit)
     ) as ResultRow[];
     return { eventId: String(eventId), entries: rows.map((row, index) => toEntry(row, index + 1)) };
   }

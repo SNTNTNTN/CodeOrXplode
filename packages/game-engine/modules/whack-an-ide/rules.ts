@@ -3,7 +3,7 @@ import { createPrng } from '../../src/prng.js';
 export const WHACK_AN_IDE_ID = 'whack-an-ide';
 export const HOLE_COUNT = 9;
 export const HITS_TO_SOLVE = 3;
-export const POP_UP_MS = 500;
+export const POP_UP_MS = 1000;
 export const POP_DELAY_MS = { min: 350, max: 750 } as const;
 export const BLOCK_SIZE = 3;
 export const MAX_POP_INDEX = 100_000;

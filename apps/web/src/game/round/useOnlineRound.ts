@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createId } from './create-id.js';
 import type { ModuleAttempt } from '../../modules/registry.js';
 import { reconcilePendingActions, type OfflineStorage, type PendingAction } from '../../offline/index.js';
 import { fromSessionView, type RoundController } from './game-round.js';
 import { saveActiveOnlineRound } from './round-storage.js';
-import { createUniqueId } from './unique-id.js';
 import { createReconcileTransport, type ActionResponse, type SessionApi, type SessionView } from './session-api.js';
 
 export const SYNC_RETRY_MS = 4_000;
@@ -40,7 +40,7 @@ export function useOnlineRound({
   receivedAt: initialReceivedAt,
   initialPending,
   clock = Date.now,
-  createActionId = createUniqueId,
+  createActionId = createId,
 }: OnlineRoundOptions): RoundController {
   const [remote, setRemote] = useState({ session: initialSession, receivedAt: initialReceivedAt });
   const [pending, setPending] = useState<readonly PendingAction[]>(initialPending);

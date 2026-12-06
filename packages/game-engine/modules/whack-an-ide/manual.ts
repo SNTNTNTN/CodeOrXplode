@@ -8,7 +8,7 @@ export function getWhackAnIdeManual(difficulty: Difficulty): ManualEntry {
     title: 'Whack-an-IDE',
     rules: [
       'Turn the device to its Top face. The sticker there shows which JetBrains logo is your target.',
-      'Open the module. Logos pop out of the nine holes one at a time and stay up for only half a second.',
+      'Open the module. Logos pop out of the nine holes one at a time and stay up for only one second.',
       `Whack the target logo ${HITS_TO_SOLVE} times to solve the module.`,
       'Whacking any other logo costs one strike. Letting the target logo hide again without whacking it also costs one strike.',
       'The holes are quiet while the module is closed, so check the sticker first and then open the module.',
