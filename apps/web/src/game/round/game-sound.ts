@@ -1,4 +1,4 @@
-export type GameSoundCue = 'hit' | 'strike' | 'solved' | 'defused' | 'exploded';
+export type GameSoundCue = 'hit' | 'strike' | 'solved' | 'defused' | 'exploded' | 'tick' | 'tock' | 'urgentTick';
 
 interface Tone {
   readonly frequencyHz: number;
@@ -86,6 +86,32 @@ function playExplosion(context: AudioContext, startAt: number): void {
   thump.stop(startAt + thumpDurationS);
 }
 
+interface Click {
+  readonly frequencyHz: number;
+  readonly gain: number;
+}
+
+const CLICKS: Readonly<Record<'tick' | 'tock' | 'urgentTick', Click>> = {
+  tick: { frequencyHz: 3200, gain: 0.3 },
+  tock: { frequencyHz: 2400, gain: 0.3 },
+  urgentTick: { frequencyHz: 4200, gain: 0.6 },
+};
+
+function playClick(context: AudioContext, startAt: number, click: Click): void {
+  const durationS = 0.03;
+  const noise = createNoiseSource(context, durationS);
+  const filter = context.createBiquadFilter();
+  const gain = context.createGain();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(click.frequencyHz, startAt);
+  filter.Q.setValueAtTime(8, startAt);
+  gain.gain.setValueAtTime(click.gain, startAt);
+  gain.gain.exponentialRampToValueAtTime(SILENT_GAIN, startAt + durationS);
+  noise.connect(filter).connect(gain).connect(context.destination);
+  noise.start(startAt);
+  noise.stop(startAt + durationS);
+}
+
 function playDefused(context: AudioContext, startAt: number): void {
   const snipDurationS = 0.04;
   const snip = createNoiseSource(context, snipDurationS);
@@ -121,6 +147,9 @@ const SOUND_RENDERERS: Readonly<Record<GameSoundCue, SoundRenderer>> = {
   solved: (context, startAt) => playTones(context, startAt, TONE_CUES.solved),
   defused: playDefused,
   exploded: playExplosion,
+  tick: (context, startAt) => playClick(context, startAt, CLICKS.tick),
+  tock: (context, startAt) => playClick(context, startAt, CLICKS.tock),
+  urgentTick: (context, startAt) => playClick(context, startAt, CLICKS.urgentTick),
 };
 
 export const MUTE_STORAGE_KEY = 'codeorxplode:muted';

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { detectFinishCue, detectRoundCue, getGameRoundView, type RoundModel } from './game-round.js';
+import { detectFinishCue, detectRoundCue, detectTickCue, getGameRoundView, type RoundModel } from './game-round.js';
 import { createGameSoundPlayer, readStoredMute, storeMute, type GameSoundPlayer } from './game-sound.js';
 
-export const ROUND_TICK_MS = 250;
+const SECOND_BOUNDARY_OFFSET_MS = 5;
 
 export interface UseGameRoundOptions {
   readonly clock?: () => number;
@@ -17,21 +17,41 @@ export function useGameRound(model: RoundModel, { clock = Date.now, soundPlayer 
   const playing = model.status === 'playing';
 
   useEffect(() => {
-    setNow(clock());
-    if (!playing) {
-      return undefined;
-    }
-    const interval = setInterval(() => setNow(clock()), ROUND_TICK_MS);
-    return () => clearInterval(interval);
-  }, [playing, clock]);
-
-  useEffect(() => {
     const cue = detectRoundCue(previousModel.current, model);
     previousModel.current = model;
     if (cue && !muted) {
       player.play(cue);
     }
   }, [model, muted, player]);
+
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+
+  useEffect(() => {
+    setNow(clock());
+    const deadline = model.deadline;
+    if (!playing || deadline === null) {
+      return undefined;
+    }
+    let handle: ReturnType<typeof setTimeout> | undefined;
+    const scheduleNextSecond = () => {
+      const remainingMs = deadline - clock();
+      if (remainingMs <= 0) {
+        return;
+      }
+      handle = setTimeout(() => {
+        const tickAt = clock();
+        const leftMs = deadline - tickAt;
+        setNow(tickAt);
+        if (leftMs > 0 && !mutedRef.current) {
+          player.play(detectTickCue(leftMs));
+        }
+        scheduleNextSecond();
+      }, (remainingMs % 1000) + SECOND_BOUNDARY_OFFSET_MS);
+    };
+    scheduleNextSecond();
+    return () => clearTimeout(handle);
+  }, [playing, model.deadline, clock, player]);
 
   const toggleMuted = useCallback(() => {
     setMuted((current) => {
