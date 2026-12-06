@@ -56,12 +56,28 @@ export class OfflineEngineVersionError extends Error {
   }
 }
 
+const MODULE_FACES = ['right', 'back', 'left'] as const;
+
 function planModules(seed: string, difficulty: Difficulty, moduleIds: readonly string[]): readonly ModulePlacement[] {
   try {
-    return generateLayout(seed, { difficulty, allowedModuleIds: moduleIds });
+    const generated = generateLayout(seed, { difficulty, allowedModuleIds: moduleIds });
+    return generated.map((placement, index) => {
+      const face = MODULE_FACES[index % MODULE_FACES.length]!;
+      const slot = Math.floor(index / MODULE_FACES.length);
+      return {
+        instanceId: `${face}:${slot}`,
+        moduleId: placement.moduleId,
+        face,
+        slot,
+      };
+    });
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    return moduleIds.map((moduleId, index) => ({ instanceId: `${moduleId}-${index}`, moduleId, face: 'front', slot: index }));
+    return moduleIds.map((moduleId, index) => {
+      const face = MODULE_FACES[index % MODULE_FACES.length]!;
+      const slot = Math.floor(index / MODULE_FACES.length);
+      return { instanceId: `${face}:${slot}`, moduleId, face, slot };
+    });
   }
 }
 

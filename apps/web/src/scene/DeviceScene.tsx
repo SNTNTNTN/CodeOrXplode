@@ -1,11 +1,13 @@
+import type { Product } from '../../../../packages/game-engine/modules/whack-an-ide/rules.js';
 import { BRAND_TOKENS } from '../theme/brand-tokens.js';
 import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { FaceDecals } from './FaceDecal.js';
 import { Device2DView } from './Device2DView.js';
-import { DeviceCss3DView } from './DeviceCss3DView.js';
 import { DEVICE_FACES, getFaceForKey, type DeviceFace } from './device-faces.js';
 import { DEFAULT_TRANSITION_MS } from './face-navigation.js';
 import { FaceNavigationControls } from './FaceNavigationControls.js';
+import { GameBombView } from './game-bomb/GameBombView.js';
+import type { GameBombMode } from './game-bomb/bomb-base-textures.js';
 import { detectWebGL, prefersReducedMotion, resolveRenderMode, type SceneRenderPreference } from './render-mode.js';
 import type { DeviceRendererProps } from './renderer-types.js';
 import { buildSceneLayout, type ModuleStatus, type ScenePlacement } from './scene-layout.js';
@@ -15,6 +17,13 @@ export interface DeviceSceneProps {
   readonly placements: readonly ScenePlacement[];
   readonly statuses?: Readonly<Record<string, ModuleStatus>>;
   readonly moduleLabels?: Readonly<Record<string, string>>;
+  readonly publicStates?: Readonly<Record<string, unknown>>;
+  readonly timerText?: string;
+  readonly strikes?: number;
+  readonly maxStrikes?: number;
+  readonly bombMode?: GameBombMode;
+  readonly serial?: string;
+  readonly stickerProduct?: Product;
   readonly decals?: FaceDecals;
   readonly onSelectModule: (instanceId: string) => void;
   readonly onFaceChange?: (face: DeviceFace) => void;
@@ -47,6 +56,13 @@ export function DeviceScene({
   placements,
   statuses,
   moduleLabels,
+  publicStates,
+  timerText,
+  strikes,
+  maxStrikes,
+  bombMode,
+  serial,
+  stickerProduct,
   decals = NO_DECALS,
   onSelectModule,
   onFaceChange,
@@ -61,9 +77,11 @@ export function DeviceScene({
     [placements, statuses, moduleLabels, decalKey],
   );
   const [webglSupported] = useState(() => detectWebGL());
+  const [webgl2Unavailable, setWebgl2Unavailable] = useState(false);
   const [reducedMotion] = useState(() => prefersReducedMotion());
   const mode = resolveRenderMode(renderMode, webglSupported);
-  const navigation = useFaceNavigation(layout.faces, mode === '3d' && !reducedMotion ? transitionMs : 0);
+  const effectiveMode = mode === '3d' && webgl2Unavailable ? '2d' : mode;
+  const navigation = useFaceNavigation(layout.faces, effectiveMode === '3d' && !reducedMotion ? transitionMs : 0);
   const face = navigation.state.face;
   const swipeStartRef = useRef<SwipeStart | null>(null);
   const suppressClickRef = useRef(false);
@@ -75,14 +93,17 @@ export function DeviceScene({
   };
 
   const handleSelectModule = (instanceId: string) => {
-    const selected = disabled ? null : navigation.selectModule(layout, instanceId);
-    if (selected !== null) {
-      onSelectModule(selected);
+    if (disabled) {
+      return;
+    }
+    const exists = placements.some((placement) => placement.instanceId === instanceId);
+    if (exists) {
+      onSelectModule(instanceId);
     }
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (face === null || disabled) {
+    if (effectiveMode === '3d' || face === null || disabled) {
       return;
     }
     const target = getFaceForKey(layout.faces, face, event.key);
@@ -136,12 +157,29 @@ export function DeviceScene({
     <section
       aria-label={label}
       aria-disabled={disabled || undefined}
-      data-scene-mode={mode}
+      data-scene-mode={effectiveMode}
       onKeyDown={handleKeyDown}
       style={{ width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12, color: BRAND_TOKENS.text }}
     >
       {face === null ? (
         <p role="status" style={{ margin: 0, color: BRAND_TOKENS.textMuted }}>No modules are placed on this device.</p>
+      ) : effectiveMode === '3d' ? (
+        <GameBombView
+          placements={placements}
+          statuses={statuses}
+          moduleLabels={moduleLabels}
+          publicStates={publicStates}
+          timerText={timerText}
+          strikes={strikes}
+          maxStrikes={maxStrikes}
+          bombMode={bombMode}
+          serial={serial}
+          stickerProduct={stickerProduct}
+          disabled={disabled}
+          onSelectModule={handleSelectModule}
+          onFaceChange={onFaceChange}
+          onWebGLUnavailable={() => setWebgl2Unavailable(true)}
+        />
       ) : (
         <>
           <div
@@ -154,9 +192,9 @@ export function DeviceScene({
             onClickCapture={handleClickCapture}
             style={{ width: '100%', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}
           >
-            {mode === '3d' ? <DeviceCss3DView {...rendererProps} /> : <Device2DView {...rendererProps} />}
+            <Device2DView {...rendererProps} />
           </div>
-          {mode === '2d' && renderMode === 'auto' ? (
+          {renderMode === 'auto' ? (
             <p style={{ margin: 0, color: BRAND_TOKENS.textMuted, fontSize: 13, textAlign: 'center' }}>2D view: 3D graphics are not available on this device.</p>
           ) : null}
           <FaceNavigationControls layout={layout} face={face} disabled={disabled} onSelectFace={handleSelectFace} />

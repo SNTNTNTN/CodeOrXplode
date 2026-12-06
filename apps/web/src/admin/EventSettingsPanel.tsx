@@ -6,8 +6,7 @@ import type {
   SpectatorSessionSummary,
 } from './booth-contract';
 import {
-  MAX_MODULE_COUNT,
-  MIN_MODULE_COUNT,
+  FIXED_MODULE_COUNT,
   validateEventSettings,
   type ValidationErrors,
 } from './settings-validation';
@@ -48,7 +47,6 @@ export function EventSettingsPanel({
 }: EventSettingsPanelProps) {
   const [eventName, setEventName] = useState('');
   const [durationSeconds, setDurationSeconds] = useState('90');
-  const [moduleCount, setModuleCount] = useState('3');
   const [activeModuleTypes, setActiveModuleTypes] = useState<string[]>([]);
   const [maxStrikes, setMaxStrikes] = useState('3');
   const [strikePenaltySeconds, setStrikePenaltySeconds] = useState('15');
@@ -63,7 +61,6 @@ export function EventSettingsPanel({
   function syncFormFromSettings(source: DraftEventSettings) {
     setEventName(source.eventName);
     setDurationSeconds(String(Math.round(source.durationMs / 1000)));
-    setModuleCount(String(source.moduleCount));
     setActiveModuleTypes([...source.activeModuleTypes]);
     setMaxStrikes(String(source.maxStrikes));
     setStrikePenaltySeconds(String(Math.round(source.strikePenaltyMs / 1000)));
@@ -105,7 +102,6 @@ export function EventSettingsPanel({
   const isClosedEvent = selectedEvent?.status === 'closed';
 
   const savedDurationSeconds = String(Math.round(activeSettings.durationMs / 1000));
-  const savedModuleCount = String(activeSettings.moduleCount);
   const savedMaxStrikes = String(activeSettings.maxStrikes);
   const savedStrikePenaltySeconds = String(Math.round(activeSettings.strikePenaltyMs / 1000));
 
@@ -113,17 +109,12 @@ export function EventSettingsPanel({
     !isClosedEvent &&
     (eventName !== activeSettings.eventName ||
       durationSeconds !== savedDurationSeconds ||
-      moduleCount !== savedModuleCount ||
       maxStrikes !== savedMaxStrikes ||
       strikePenaltySeconds !== savedStrikePenaltySeconds ||
       !haveSameModuleSelection(activeModuleTypes, activeSettings.activeModuleTypes));
 
-  const parsedModuleCount = Number(moduleCount);
   const enabledCatalogCount = catalog.filter((entry) => activeModuleTypes.includes(entry.moduleType)).length;
-  const hasInsufficientModules =
-    Number.isInteger(parsedModuleCount) &&
-    parsedModuleCount >= MIN_MODULE_COUNT &&
-    enabledCatalogCount < parsedModuleCount;
+  const hasInsufficientModules = enabledCatalogCount < FIXED_MODULE_COUNT;
 
   function markFieldEdited() {
     if (saveFeedback) {
@@ -161,7 +152,7 @@ export function EventSettingsPanel({
       eventName: eventName.trim(),
       durationMs: Math.round(Number(durationSeconds) * 1000),
       difficulty: activeSettings.difficulty,
-      moduleCount: Number(moduleCount),
+      moduleCount: FIXED_MODULE_COUNT,
       activeModuleTypes,
       maxStrikes: Number(maxStrikes),
       strikePenaltyMs: Math.round(Number(strikePenaltySeconds) * 1000),
@@ -248,23 +239,6 @@ export function EventSettingsPanel({
             </label>
 
             <label className="booth-field">
-              <span>Modules per Round</span>
-              <input
-                type="number"
-                className="booth-input"
-                min={MIN_MODULE_COUNT}
-                max={MAX_MODULE_COUNT}
-                value={moduleCount}
-                disabled={isClosedEvent}
-                onChange={(event) => {
-                  markFieldEdited();
-                  setModuleCount(event.target.value);
-                }}
-              />
-              {fieldErrors.moduleCount ? <span className="booth-field-error">{fieldErrors.moduleCount}</span> : null}
-            </label>
-
-            <label className="booth-field">
               <span>Max Strikes</span>
               <input
                 type="number"
@@ -335,8 +309,7 @@ export function EventSettingsPanel({
 
             {!isClosedEvent && hasInsufficientModules ? (
               <p className="booth-module-hint" role="status">
-                Enable at least {parsedModuleCount} modules to match Modules per Round ({enabledCatalogCount} currently
-                enabled).
+                Enable at least {FIXED_MODULE_COUNT} modules ({enabledCatalogCount} currently enabled).
               </p>
             ) : null}
 

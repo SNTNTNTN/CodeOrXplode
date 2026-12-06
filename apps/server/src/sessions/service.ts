@@ -4,7 +4,6 @@ import {
   createRound,
   ENGINE_VERSION,
   generate,
-  generateLayout,
   getPublicState,
   reduceRound,
   type BombFace,
@@ -187,8 +186,9 @@ function parseDifficulty(value: unknown, fallback: Difficulty): Difficulty {
   throw new SessionError('INVALID_INPUT', `difficulty must be one of ${DIFFICULTIES.join(', ')}`);
 }
 
-const BOMB_FACES: readonly BombFace[] = ['front', 'right', 'back', 'left'];
-const BOMB_SLOTS = BOMB_FACES.flatMap((face) => [0, 1, 2].map((slot) => ({ face, slot })));
+const MODULE_FACES: readonly BombFace[] = ['right', 'back', 'left'];
+const MODULE_SLOTS = MODULE_FACES.flatMap((face) => [0, 1, 2].map((slot) => ({ face, slot })));
+const DEFAULT_BOMB_MODULE_COUNT = 3;
 
 function sampleDistinct<T>(pool: readonly T[], count: number, random: () => number): T[] {
   const available = [...pool];
@@ -200,7 +200,7 @@ function sampleDistinct<T>(pool: readonly T[], count: number, random: () => numb
 
 function planModules(
   seed: string,
-  difficulty: Difficulty,
+  _difficulty: Difficulty,
   configuredModuleTypes?: readonly string[],
   configuredModuleCount?: number,
 ): Placement[] {
@@ -208,32 +208,32 @@ function planModules(
     ? [...new Set(configuredModuleTypes)].filter((id) => PLAYABLE_MODULE_IDS.includes(id))
     : [];
   const allowedModuleIds = validConfigured.length > 0 ? validConfigured : PLAYABLE_MODULE_IDS;
+  const requestedCount = configuredModuleCount ?? DEFAULT_BOMB_MODULE_COUNT;
+  const count = Math.max(1, Math.min(requestedCount, allowedModuleIds.length, MODULE_SLOTS.length));
+  const sortedIds = [...allowedModuleIds].sort();
+  const drawModules = createPrng(JSON.stringify(['layout-event', 'modules', seed, count]));
+  const drawSlots = createPrng(JSON.stringify(['layout-event', 'slots', seed, count]));
+  const selectedModules = sampleDistinct(sortedIds, count, drawModules);
 
-  if (configuredModuleCount !== undefined) {
-    const count = Math.max(1, Math.min(configuredModuleCount, allowedModuleIds.length, BOMB_SLOTS.length));
-    const sortedIds = [...allowedModuleIds].sort();
-    const drawModules = createPrng(JSON.stringify(['layout-event', 'modules', seed, count]));
-    const drawSlots = createPrng(JSON.stringify(['layout-event', 'slots', seed, count]));
-    const selectedModules = sampleDistinct(sortedIds, count, drawModules);
-    return sampleDistinct(BOMB_SLOTS, count, drawSlots).map(({ face, slot }, index) => ({
-      instanceId: `${face}:${slot}`,
-      moduleId: selectedModules[index]!,
-      face,
-      slot,
-    }));
+  if (count <= MODULE_FACES.length) {
+    const chosenFaces = sampleDistinct(MODULE_FACES, count, drawSlots);
+    return selectedModules.map((moduleId, index) => {
+      const face = chosenFaces[index]!;
+      return {
+        instanceId: `${face}:0`,
+        moduleId,
+        face,
+        slot: 0,
+      };
+    });
   }
 
-  try {
-    return [...generateLayout(seed, { difficulty, allowedModuleIds })];
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
-    return allowedModuleIds.map((moduleId, index) => ({
-      instanceId: `${moduleId}-${index}`,
-      moduleId,
-      face: 'front',
-      slot: index,
-    }));
-  }
+  return sampleDistinct(MODULE_SLOTS, count, drawSlots).map(({ face, slot }, index) => ({
+    instanceId: `${face}:${slot}`,
+    moduleId: selectedModules[index]!,
+    face,
+    slot,
+  }));
 }
 
 function dbStatusFor(round: RoundState): SessionRow['status'] {
