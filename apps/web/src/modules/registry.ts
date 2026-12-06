@@ -10,6 +10,7 @@ import { getPoolSettleMs } from './product-pool/pool-playback.js';
 import { ProductPoolModule } from './product-pool/ProductPoolModule.js';
 import { TechQuestionsModule } from './tech-questions/TechQuestionsModule.js';
 import { TestModule } from './test-module/index.js';
+import { WhackAnIdeModule } from './whack-an-ide/WhackAnIdeModule.js';
 
 export type ModuleOutcome = 'hit' | 'miss' | 'rejected';
 
@@ -27,6 +28,7 @@ export interface ModuleViewProps {
   readonly pending?: boolean;
   readonly disabled?: boolean;
   readonly remainingMs?: number;
+  readonly active?: boolean;
 }
 
 export interface ModuleRegistration {
@@ -45,9 +47,10 @@ export const moduleRegistry: Readonly<Partial<Record<string, ModuleRegistration>
   'product-pool': { label: 'Product Pool', View: ProductPoolModule, getSettleMs: getPoolSettleMs },
   'tech-questions': { label: 'Tech Questions', View: TechQuestionsModule },
   'test-module': { label: 'Test Module', View: TestModule },
+  'whack-an-ide': { label: 'Whack-an-IDE', View: WhackAnIdeModule },
 };
 
-export const GAME_MODULE_IDS: readonly string[] = ['code-output', 'function-shooter', 'hold-button', 'ide-inspection', 'ide-keypad', 'letter-lock', 'product-pool', 'tech-questions'];
+export const GAME_MODULE_IDS: readonly string[] = ['code-output', 'function-shooter', 'hold-button', 'ide-inspection', 'ide-keypad', 'letter-lock', 'product-pool', 'tech-questions', 'whack-an-ide'];
 
 export const MODULE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(moduleRegistry).flatMap(([moduleId, registration]) => (registration ? [[moduleId, registration.label]] : [])),

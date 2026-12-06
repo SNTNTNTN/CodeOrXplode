@@ -1,11 +1,11 @@
 import { THEME } from '@codeorxplode/ui';
 import { FACE_LABELS } from './device-faces.js';
-import { BottomFacePanel } from './BottomFacePanel.js';
+import { FaceDecal } from './FaceDecal.js';
 import { FaceModuleGrid } from './FaceModuleGrid.js';
 import type { DeviceRendererProps } from './renderer-types.js';
 import { countSolved } from './scene-layout.js';
 
-export function Device2DView({ layout, face, transitioning, disabled, onSelectModule }: DeviceRendererProps) {
+export function Device2DView({ layout, decals, face, transitioning, disabled, onSelectModule }: DeviceRendererProps) {
   if (face === null) {
     return null;
   }
@@ -33,7 +33,7 @@ export function Device2DView({ layout, face, transitioning, disabled, onSelectMo
         {modules.length > 0 ? <span style={{ color: THEME.textMuted }}>{countSolved(modules)}/{modules.length} solved</span> : null}
       </div>
       <div style={{ aspectRatio: '1', width: '100%' }}>
-        {face === 'bottom' && layout.serial ? <BottomFacePanel serial={layout.serial} /> : <FaceModuleGrid
+        {decals[face] ? <FaceDecal face={face}>{decals[face]}</FaceDecal> : <FaceModuleGrid
           face={face}
           modules={modules}
           slotCount={layout.slotCount}

@@ -1,8 +1,9 @@
 import { THEME } from '@codeorxplode/ui';
 import { useMemo, useState, type KeyboardEvent } from 'react';
+import type { FaceDecals } from './FaceDecal.js';
 import { Device2DView } from './Device2DView.js';
 import { DeviceCss3DView } from './DeviceCss3DView.js';
-import { getFaceForKey, type DeviceFace } from './device-faces.js';
+import { DEVICE_FACES, getFaceForKey, type DeviceFace } from './device-faces.js';
 import { DEFAULT_TRANSITION_MS } from './face-navigation.js';
 import { FaceNavigationControls } from './FaceNavigationControls.js';
 import { detectWebGL, prefersReducedMotion, resolveRenderMode, type SceneRenderPreference } from './render-mode.js';
@@ -14,7 +15,7 @@ export interface DeviceSceneProps {
   readonly placements: readonly ScenePlacement[];
   readonly statuses?: Readonly<Record<string, ModuleStatus>>;
   readonly moduleLabels?: Readonly<Record<string, string>>;
-  readonly serial?: string;
+  readonly decals?: FaceDecals;
   readonly onSelectModule: (instanceId: string) => void;
   readonly onFaceChange?: (face: DeviceFace) => void;
   readonly disabled?: boolean;
@@ -23,11 +24,13 @@ export interface DeviceSceneProps {
   readonly label?: string;
 }
 
+const NO_DECALS: FaceDecals = {};
+
 export function DeviceScene({
   placements,
   statuses,
   moduleLabels,
-  serial,
+  decals = NO_DECALS,
   onSelectModule,
   onFaceChange,
   disabled = false,
@@ -35,7 +38,11 @@ export function DeviceScene({
   transitionMs = DEFAULT_TRANSITION_MS,
   label = 'Device',
 }: DeviceSceneProps) {
-  const layout = useMemo(() => buildSceneLayout(placements, statuses, moduleLabels, serial), [placements, statuses, moduleLabels, serial]);
+  const decalKey = DEVICE_FACES.filter((candidate) => decals[candidate] != null).join(',');
+  const layout = useMemo(
+    () => buildSceneLayout(placements, statuses, moduleLabels, decalKey ? decalKey.split(',') as DeviceFace[] : []),
+    [placements, statuses, moduleLabels, decalKey],
+  );
   const [webglSupported] = useState(() => detectWebGL());
   const [reducedMotion] = useState(() => prefersReducedMotion());
   const mode = resolveRenderMode(renderMode, webglSupported);
@@ -68,6 +75,7 @@ export function DeviceScene({
 
   const rendererProps: DeviceRendererProps = {
     layout,
+    decals,
     face,
     orientation: navigation.orientation,
     transitioning: navigation.transitioning,

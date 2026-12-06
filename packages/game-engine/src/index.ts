@@ -5,6 +5,7 @@ import { ideInspection } from '../modules/ide-inspection/definition.js';
 import { holdButton } from '../modules/hold-button/definition.js';
 import { ideKeypad } from '../modules/ide-keypad/definition.js';
 import { letterLock } from '../modules/letter-lock/definition.js';
+import { whackAnIde } from '../modules/whack-an-ide/definition.js';
 import { productPool } from '../modules/product-pool/definition.js';
 import { techQuestions } from '../modules/tech-questions/definition.js';
 import { createPrng } from './prng.js';
@@ -218,6 +219,6 @@ const testModule: ModuleDefinition = {
   },
 };
 
-export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, codeOutput, functionShooter, holdButton, ideInspection, ideKeypad, letterLock, productPool, techQuestions];
+export const DEFAULT_MODULE_DEFINITIONS: readonly ModuleDefinition[] = [testModule, codeOutput, functionShooter, holdButton, ideInspection, ideKeypad, letterLock, productPool, techQuestions, whackAnIde];
 
 export const { generate, reduceAction, validate, getPublicState, reduceRound } = createEngine(DEFAULT_MODULE_DEFINITIONS);
