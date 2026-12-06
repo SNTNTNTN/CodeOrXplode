@@ -5,6 +5,7 @@ import {
   type FunctionShooterState, type FunctionType, type Parameters, type Shot, type SliderConfig,
 } from '../../../../../packages/game-engine/modules/function-shooter/rules.js';
 import type { ShotOutcome } from '../../../../../packages/game-engine/modules/function-shooter/round.js';
+import { createGameSoundPlayer, readStoredMute } from '../../game/round/game-sound.js';
 
 const PLOT_WIDTH = 320;
 const PLOT_HEIGHT = 224;
@@ -144,6 +145,8 @@ function StatusLed({ solved }: { solved: boolean }) {
   );
 }
 
+const SHOOT_SOUND = createGameSoundPlayer();
+
 function FunctionShooterControls({
   publicState, onAction, outcome, outcomeKey, disabled, pending, onSolved, onStrike, onShot,
 }: FunctionShooterProps) {
@@ -194,6 +197,7 @@ function FunctionShooterControls({
               }} />
           ))}
           <ActionButton fullWidth disabled={controlsDisabled} onClick={() => {
+            if (!readStoredMute()) SHOOT_SOUND.play('shoot');
             firedShot.current = shot;
             setFired(true);
             setShotCount((count) => count + 1);

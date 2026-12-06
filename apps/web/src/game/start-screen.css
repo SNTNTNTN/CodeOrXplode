@@ -21,10 +21,6 @@
   color: var(--jb-text-subtle);
 }
 
-.start-screen-timer {
-  margin-top: clamp(4px, 1.2dvh, 12px);
-}
-
 .start-screen-steps {
   list-style: none;
   margin: 12px 0 0;

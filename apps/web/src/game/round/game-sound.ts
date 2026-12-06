@@ -1,4 +1,4 @@
-export type GameSoundCue = 'hit' | 'strike' | 'solved' | 'defused' | 'exploded' | 'tick' | 'tock' | 'urgentTick';
+export type GameSoundCue = 'hit' | 'strike' | 'solved' | 'defused' | 'exploded' | 'tick' | 'tock' | 'urgentTick' | 'shoot';
 
 interface Tone {
   readonly frequencyHz: number;
@@ -112,6 +112,32 @@ function playClick(context: AudioContext, startAt: number, click: Click): void {
   noise.stop(startAt + durationS);
 }
 
+function playShoot(context: AudioContext, startAt: number): void {
+  const zapDurationS = 0.18;
+  const zap = context.createOscillator();
+  const zapGain = context.createGain();
+  zap.type = 'square';
+  zap.frequency.setValueAtTime(1400, startAt);
+  zap.frequency.exponentialRampToValueAtTime(180, startAt + zapDurationS);
+  zapGain.gain.setValueAtTime(PEAK_GAIN, startAt);
+  zapGain.gain.exponentialRampToValueAtTime(SILENT_GAIN, startAt + zapDurationS);
+  zap.connect(zapGain).connect(context.destination);
+  zap.start(startAt);
+  zap.stop(startAt + zapDurationS);
+
+  const burstDurationS = 0.06;
+  const burst = createNoiseSource(context, burstDurationS);
+  const burstFilter = context.createBiquadFilter();
+  const burstGain = context.createGain();
+  burstFilter.type = 'highpass';
+  burstFilter.frequency.setValueAtTime(1500, startAt);
+  burstGain.gain.setValueAtTime(0.2, startAt);
+  burstGain.gain.exponentialRampToValueAtTime(SILENT_GAIN, startAt + burstDurationS);
+  burst.connect(burstFilter).connect(burstGain).connect(context.destination);
+  burst.start(startAt);
+  burst.stop(startAt + burstDurationS);
+}
+
 function playDefused(context: AudioContext, startAt: number): void {
   const snipDurationS = 0.04;
   const snip = createNoiseSource(context, snipDurationS);
@@ -150,6 +176,7 @@ const SOUND_RENDERERS: Readonly<Record<GameSoundCue, SoundRenderer>> = {
   tick: (context, startAt) => playClick(context, startAt, CLICKS.tick),
   tock: (context, startAt) => playClick(context, startAt, CLICKS.tock),
   urgentTick: (context, startAt) => playClick(context, startAt, CLICKS.urgentTick),
+  shoot: playShoot,
 };
 
 export const MUTE_STORAGE_KEY = 'codeorxplode:muted';

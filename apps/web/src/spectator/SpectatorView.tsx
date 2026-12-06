@@ -171,7 +171,7 @@ function buildAttractSlides(
       label: 'READY TO ARM',
       main: configuredClock.main,
       suffix: configuredClock.centiseconds,
-      detail: 'Solo challenge on your phone · Win JetBrains Swag.',
+      detail: 'Solo challenge on your phone · Win prizes.',
     });
   }
 
@@ -531,7 +531,6 @@ export function SpectatorView({
   const configuredMaxStrikes = eventSettings?.maxStrikes ?? 3;
   const targetModuleCount =
     eventSettings?.moduleCount ?? DEFAULT_MODULE_COUNT_BY_DIFFICULTY[activeDifficulty];
-  const durationSeconds = Math.round(configuredDurationMs / 1000);
   const targetPace = formatSpectatorTimerWithCentiseconds(configuredDurationMs);
   const bombMode: BombVisualMode = isEventClosed
     ? 'idle'
@@ -665,7 +664,7 @@ export function SpectatorView({
             <p className="spectator-subheadline">
               {isEventClosed
                 ? `${displayedEventName} has ended · Submissions and new runs are closed`
-                : `Beat the clock on your phone · ${durationSeconds}s challenge · Win JetBrains Swag`}
+                : 'Beat the clock on your phone · Win prizes'}
             </p>
           </div>
 
