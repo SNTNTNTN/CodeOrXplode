@@ -5,10 +5,16 @@ import type { AdminLoginResult } from './booth-contract';
 export interface AdminLoginProps {
   readonly isMock: boolean;
   readonly mockPasswordHint?: string;
+  readonly showDevNav?: boolean;
   readonly onLogin: (password: string) => Promise<AdminLoginResult>;
 }
 
-export function AdminLogin({ isMock, mockPasswordHint, onLogin }: AdminLoginProps) {
+export function AdminLogin({
+  isMock,
+  mockPasswordHint,
+  showDevNav = false,
+  onLogin,
+}: AdminLoginProps) {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -37,7 +43,7 @@ export function AdminLogin({ isMock, mockPasswordHint, onLogin }: AdminLoginProp
   }
 
   return (
-    <div className="booth-shell">
+    <div className={`booth-shell ${showDevNav ? 'booth-shell-with-nav' : ''}`}>
       <div className="jb-spectrum-bar" />
       <header className="booth-topbar">
         <div className="booth-topbar-brand">

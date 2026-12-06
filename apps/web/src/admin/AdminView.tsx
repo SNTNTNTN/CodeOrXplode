@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AdminLogin } from './AdminLogin';
+import { EventSelectorBar } from './EventSelectorBar';
 import { EventSettingsPanel } from './EventSettingsPanel';
 import { OfflineResultsPanel } from './OfflineResultsPanel';
 import type {
@@ -20,10 +21,12 @@ import type {
 import { defaultBoothAdapter } from './live-booth-adapter';
 import { RewardsOverview } from './rewards';
 import { EventStatsPanel } from './stats';
+import { useDevNavToggle } from './useDevNavToggle';
+import { LeaderboardView } from '../leaderboard/LeaderboardView';
 import jetbrainsMonoWhite from '../spectator/assets/jetbrains-mono-white.svg';
 import './admin.css';
 
-type AdminTab = 'settings' | 'rewards' | 'offline' | 'stats';
+type AdminTab = 'settings' | 'rewards' | 'offline' | 'leaderboard' | 'stats';
 
 export interface AdminViewProps {
   readonly adapter?: BoothAdapter;
@@ -49,6 +52,7 @@ export function AdminView({
   const [stats, setStats] = useState<EventStats | null>(null);
   const [busyClaimId, setBusyClaimId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showDevNav] = useDevNavToggle(false);
 
   const syncAuthStateOnError = useCallback(async () => {
     try {
@@ -243,6 +247,7 @@ export function AdminView({
       <AdminLogin
         isMock={adapter.isMock}
         mockPasswordHint={authState.mockPasswordHint}
+        showDevNav={showDevNav}
         onLogin={handleLogin}
       />
     );
@@ -251,7 +256,7 @@ export function AdminView({
   const pendingOfflineCount = offlineResults.filter((entry) => entry.status === 'pending').length;
 
   return (
-    <div className="booth-shell">
+    <div className={`booth-shell ${showDevNav ? 'booth-shell-with-nav' : ''}`}>
       <div className="jb-spectrum-bar" />
 
       <header className="booth-topbar">
@@ -285,6 +290,13 @@ export function AdminView({
           </div>
         ) : null}
 
+        <EventSelectorBar
+          events={events}
+          settings={settings}
+          onSelectEvent={handleSelectEvent}
+          onCreateEvent={handleCreateEvent}
+        />
+
         <nav className="booth-tabs" aria-label="Admin sections">
           <button
             type="button"
@@ -312,6 +324,13 @@ export function AdminView({
           </button>
           <button
             type="button"
+            className={`booth-tab ${activeTab === 'leaderboard' ? 'booth-tab-active' : ''}`}
+            onClick={() => setActiveTab('leaderboard')}
+          >
+            Leaderboard
+          </button>
+          <button
+            type="button"
             className={`booth-tab ${activeTab === 'stats' ? 'booth-tab-active' : ''}`}
             onClick={() => setActiveTab('stats')}
           >
@@ -325,8 +344,6 @@ export function AdminView({
             settings={settings}
             catalog={catalog}
             activeSessions={activeSessions}
-            onSelectEvent={handleSelectEvent}
-            onCreateEvent={handleCreateEvent}
             onSaveSettings={handleSaveSettings}
             onStartRound={handleStartRound}
             onToggleAccepting={handleToggleAccepting}
@@ -353,6 +370,15 @@ export function AdminView({
             onImportPayload={handleImportOffline}
             onApprove={handleApproveOffline}
             onReject={handleRejectOffline}
+          />
+        ) : null}
+
+        {activeTab === 'leaderboard' ? (
+          <LeaderboardView
+            key={settings?.eventId ?? 'none'}
+            adapter={adapter}
+            initialEventId={settings?.eventId}
+            embedded
           />
         ) : null}
 

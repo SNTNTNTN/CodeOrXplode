@@ -2,6 +2,8 @@ export { AdminLogin } from './AdminLogin';
 export type { AdminLoginProps } from './AdminLogin';
 export { AdminView } from './AdminView';
 export type { AdminViewProps } from './AdminView';
+export { EventSelectorBar } from './EventSelectorBar';
+export type { EventSelectorBarProps } from './EventSelectorBar';
 export { EventSettingsPanel } from './EventSettingsPanel';
 export type { EventSettingsPanelProps } from './EventSettingsPanel';
 export { OfflineResultsPanel } from './OfflineResultsPanel';
