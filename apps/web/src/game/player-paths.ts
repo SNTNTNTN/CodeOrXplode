@@ -3,6 +3,7 @@ export const PLAYER_PATHS = {
   setup: '/play',
   join: '/join',
   game: '/game',
+  result: '/result',
 } as const;
 
 export const EVENT_ID_PARAM = 'eventId';
@@ -29,6 +30,11 @@ export function buildEventPath(
   }
   query.set(EVENT_ID_PARAM, eventId);
   return `${pathname}?${query.toString()}`;
+}
+
+export function buildResultPath(sessionId: string, eventId?: string | null): string {
+  const base = `${PLAYER_PATHS.result}/${encodeURIComponent(sessionId)}`;
+  return eventId ? buildEventPath(base, eventId) : base;
 }
 
 export function buildEventPlayPath(eventId: string): string {
