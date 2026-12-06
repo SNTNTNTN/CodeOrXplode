@@ -7,7 +7,6 @@ import {
   applyLocalAction,
   canContinueOffline,
   continuationKey,
-  encodeContinuationCode,
   replayContinuation,
   startContinuation,
   toLocalSessionView,
@@ -75,7 +74,6 @@ export function useOnlineRound({
   const [attempts, setAttempts] = useState<Readonly<Record<string, ModuleAttempt>>>({});
   const [reachable, setReachable] = useState(true);
   const [continuation, setContinuationState] = useState<OfflineContinuation | null>(null);
-  const [offlineCode, setOfflineCode] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const remoteRef = useRef(remote);
@@ -100,7 +98,6 @@ export function useOnlineRound({
   const setContinuation = useCallback((next: OfflineContinuation | null) => {
     continuationRef.current = next;
     setContinuationState(next);
-    if (!next) setOfflineCode(null);
     void storage.saveConfig(continuationKey(sessionId), next ?? undefined).catch(() => undefined);
   }, [storage, sessionId]);
 
@@ -284,21 +281,6 @@ export function useOnlineRound({
     return () => clearTimeout(timer);
   }, [model.status, model.deadline, clock, flush, continuation]);
 
-  const finished = model.status === 'solved' || model.status === 'failed';
-  const needsCode = continuation !== null && finished && continuation.actions.length > 0;
-  useEffect(() => {
-    if (!needsCode || !continuation) {
-      return undefined;
-    }
-    let active = true;
-    void encodeContinuationCode(sessionId, continuation.actions).then((code) => {
-      if (active) setOfflineCode(code);
-    }, () => undefined);
-    return () => {
-      active = false;
-    };
-  }, [needsCode, continuation, sessionId]);
-
   return {
     mode: 'online',
     model,
@@ -306,7 +288,6 @@ export function useOnlineRound({
     pendingModuleIds: continuation ? [] : [...new Set(pending.map((action) => action.moduleId))],
     attempts,
     offlineResult: null,
-    offlineCode: needsCode ? offlineCode : undefined,
     resultError: syncError,
     sendAction,
   };

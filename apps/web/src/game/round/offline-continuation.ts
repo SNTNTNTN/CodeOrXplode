@@ -2,7 +2,6 @@ import { ENGINE_VERSION, generate, reduceRound, type EngineSnapshot, type RoundS
 import type { SessionOfflineAction, SessionOfflineInfo, SessionView } from './session-api.js';
 
 export const CONTINUATION_KEY_PREFIX = 'offlineContinuation:';
-export const ADMIN_IMPORT_HASH = 'import=';
 
 export interface OfflineContinuation {
   readonly base: SessionView;
@@ -128,34 +127,4 @@ export function startContinuation(
     if (result.action) actions.push(result.action);
   }
   return { ...empty, actions };
-}
-
-function toBase64Url(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-async function deflate(bytes: Uint8Array): Promise<Uint8Array | null> {
-  if (typeof CompressionStream !== 'function') return null;
-  try {
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
-  } catch {
-    return null;
-  }
-}
-
-export async function encodeContinuationCode(sessionId: string, actions: readonly SessionOfflineAction[]): Promise<string> {
-  const json = JSON.stringify({
-    s: sessionId,
-    a: actions.map((action) => [action.actionId, action.moduleId, action.revision, action.atMs, action.payload ?? null]),
-  });
-  const bytes = new TextEncoder().encode(json);
-  const compressed = await deflate(bytes);
-  return compressed ? `cxo1.${toBase64Url(compressed)}` : `cxo0.${toBase64Url(bytes)}`;
-}
-
-export function buildAdminImportUrl(origin: string, code: string): string {
-  return `${origin}/admin#${ADMIN_IMPORT_HASH}${code}`;
 }

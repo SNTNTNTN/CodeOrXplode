@@ -129,6 +129,10 @@
   color: var(--jb-text);
 }
 
+.result-message[data-tone='warning'] {
+  color: var(--jb-orange);
+}
+
 .result-live {
   margin: 0;
   display: flex;

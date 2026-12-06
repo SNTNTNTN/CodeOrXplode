@@ -9,6 +9,7 @@ export interface RoundResultSummary {
   readonly sessionId: string;
   readonly eventId: string | null;
   readonly nickname: string;
+  readonly attempt: number | null;
   readonly outcome: RoundResultOutcome;
   readonly scoreMs: number | null;
   readonly timeMs: number | null;
@@ -47,6 +48,7 @@ export function toRoundResultSummary(session: SessionView): RoundResultSummary {
     sessionId: session.sessionId,
     eventId: session.eventId ?? null,
     nickname: session.nickname,
+    attempt: session.attempt ?? null,
     outcome,
     scoreMs,
     timeMs,

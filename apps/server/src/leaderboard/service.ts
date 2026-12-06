@@ -11,6 +11,7 @@ export interface LeaderboardEntry {
   readonly sessionId: string;
   readonly eventId: string;
   readonly playerName: string;
+  readonly attempt: number;
   readonly mode: 'solo';
   readonly difficulty: string;
   readonly outcome: 'solved' | 'failed';
@@ -56,6 +57,7 @@ interface ResultRow {
   event_id: number;
   session_state: string | null;
   player_name: string | null;
+  attempt: number | null;
   outcome: 'won' | 'lost' | 'abandoned';
   score: number;
   time_ms: number;
@@ -70,7 +72,7 @@ interface ResultRow {
 }
 
 const RESULT_COLUMNS = `
-  SELECT r.id, r.session_id, s.event_id, s.state AS session_state, r.player_name, r.outcome, r.score, r.time_ms,
+  SELECT r.id, r.session_id, s.event_id, s.state AS session_state, r.player_name, s.attempt, r.outcome, r.score, r.time_ms,
          r.strikes, r.solved_modules, r.difficulty, r.source, r.created_at, rw.name AS reward_name, c.claimed_at_ms,
          c.id IS NOT NULL AS has_claim
   FROM results r
@@ -78,6 +80,7 @@ const RESULT_COLUMNS = `
   LEFT JOIN claims c ON c.session_id = r.session_id
   LEFT JOIN rewards rw ON rw.id = c.reward_id
 `;
+const FIRST_ATTEMPT = 'COALESCE(s.attempt, 1) = 1';
 const RANK_ORDER = 'r.score ASC, r.strikes ASC, r.created_at ASC, r.session_id ASC';
 const LEADERBOARD_ORDER =
   "CASE WHEN r.outcome = 'won' THEN 0 ELSE 1 END ASC, CASE WHEN r.outcome = 'won' THEN r.score ELSE -r.solved_modules END ASC, r.strikes ASC, r.created_at ASC, r.session_id ASC";
@@ -86,6 +89,7 @@ const CSV_COLUMNS = [
   'completedAt',
   'sessionId',
   'playerName',
+  'attempt',
   'difficulty',
   'outcome',
   'elapsedMs',
@@ -144,6 +148,7 @@ function toEntry(row: ResultRow, rank: number): LeaderboardEntry {
     sessionId: row.session_id,
     eventId: String(row.event_id),
     playerName: row.player_name ?? '',
+    attempt: row.attempt ?? 1,
     mode: 'solo',
     difficulty: row.difficulty ?? 'easy',
     outcome: row.outcome === 'won' ? 'solved' : 'failed',
@@ -165,12 +170,12 @@ function csvCell(value: string | number): string {
 }
 
 export function createLeaderboardService({ db, events }: LeaderboardServiceOptions) {
-  const selectSolved = db.prepare(`${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome = 'won' ORDER BY ${RANK_ORDER}`);
+  const selectSolved = db.prepare(`${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome = 'won' AND ${FIRST_ATTEMPT} ORDER BY ${RANK_ORDER}`);
   const selectCompletedByDifficulty = db.prepare(
-    `${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome IN ('won', 'lost') AND r.difficulty = ? ORDER BY ${LEADERBOARD_ORDER} LIMIT ?`,
+    `${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome IN ('won', 'lost') AND r.difficulty = ? AND ${FIRST_ATTEMPT} ORDER BY ${LEADERBOARD_ORDER} LIMIT ?`,
   );
   const selectCompletedLimited = db.prepare(
-    `${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome IN ('won', 'lost') ORDER BY ${LEADERBOARD_ORDER} LIMIT ?`,
+    `${RESULT_COLUMNS} WHERE s.event_id = ? AND r.outcome IN ('won', 'lost') AND ${FIRST_ATTEMPT} ORDER BY ${LEADERBOARD_ORDER} LIMIT ?`,
   );
   const selectAllResults = db.prepare(`${RESULT_COLUMNS} WHERE s.event_id = ? ORDER BY r.created_at ASC, r.id ASC`);
   const selectRoundCounts = db.prepare(`
@@ -179,7 +184,7 @@ export function createLeaderboardService({ db, events }: LeaderboardServiceOptio
       COALESCE(SUM(r.outcome = 'won'), 0) AS solved,
       COALESCE(SUM(r.outcome = 'lost'), 0) AS failed,
       AVG(CASE WHEN r.outcome = 'won' THEN r.time_ms END) AS average_completion_ms,
-      COUNT(DISTINCT COALESCE(s.participant_id, 'session:' || s.session_id)) AS unique_participants
+      COALESCE(SUM(COALESCE(s.attempt, 1) = 1), 0) AS unique_participants
     FROM results r JOIN sessions s ON s.session_id = r.session_id
     WHERE s.event_id = ?
   `);
@@ -253,6 +258,7 @@ export function createLeaderboardService({ db, events }: LeaderboardServiceOptio
         new Date(entry.completedAtMs).toISOString(),
         entry.sessionId,
         entry.playerName,
+        entry.attempt,
         entry.difficulty,
         row.outcome === 'won' ? 'solved' : 'failed',
         entry.elapsedMs,
