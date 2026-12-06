@@ -4,6 +4,11 @@ export interface StoredAdminToken {
 }
 
 const AUTH_CHANNEL_NAME = 'codeorxplode.admin.auth';
+const EXPIRED_COOKIE_ATTRIBUTES = 'Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0';
+
+function isSecureOrigin(): boolean {
+  return typeof window !== 'undefined' && window.location.protocol === 'https:';
+}
 
 function readCookieValue(name: string): string | null {
   if (typeof document === 'undefined' || !document.cookie) {
@@ -24,41 +29,44 @@ function readCookieValue(name: string): string | null {
   return null;
 }
 
+function expireCookieAtPath(encodedName: string, path: string): void {
+  const secureFlag = isSecureOrigin() ? '; Secure' : '';
+  document.cookie = `${encodedName}=; path=${path}; ${EXPIRED_COOKIE_ATTRIBUTES}; SameSite=Lax${secureFlag}`;
+  if (!secureFlag) {
+    document.cookie = `${encodedName}=; path=${path}; ${EXPIRED_COOKIE_ATTRIBUTES}; SameSite=Lax; Secure`;
+  }
+}
+
+function clearCookieValue(name: string): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const encodedName = encodeURIComponent(name);
+  expireCookieAtPath(encodedName, '/');
+  if (typeof window !== 'undefined' && window.location.pathname && window.location.pathname !== '/') {
+    expireCookieAtPath(encodedName, window.location.pathname);
+  }
+}
+
 function writeCookieValue(name: string, value: string | null): void {
   if (typeof document === 'undefined') {
     return;
   }
-  const secureFlag =
-    typeof window !== 'undefined' && window.location.protocol === 'https:' ? '; Secure' : '';
-  const encodedName = encodeURIComponent(name);
   if (value === null) {
-    document.cookie = `${encodedName}=; path=/; Max-Age=0; SameSite=Lax${secureFlag}`;
+    clearCookieValue(name);
     return;
   }
+  const secureFlag = isSecureOrigin() ? '; Secure' : '';
+  const encodedName = encodeURIComponent(name);
   document.cookie = `${encodedName}=${encodeURIComponent(value)}; path=/; SameSite=Lax${secureFlag}`;
 }
 
-function readSessionStorageValue(name: string): string | null {
-  try {
-    if (typeof window === 'undefined' || !window.sessionStorage) {
-      return null;
-    }
-    return window.sessionStorage.getItem(name);
-  } catch {
-    return null;
-  }
-}
-
-function writeSessionStorageValue(name: string, value: string | null): void {
+function removeLegacySessionStorageValue(name: string): void {
   try {
     if (typeof window === 'undefined' || !window.sessionStorage) {
       return;
     }
-    if (value === null) {
-      window.sessionStorage.removeItem(name);
-      return;
-    }
-    window.sessionStorage.setItem(name, value);
+    window.sessionStorage.removeItem(name);
   } catch {
     return;
   }
@@ -96,33 +104,27 @@ function broadcastAuthChange(storageKey: string, authenticated: boolean): void {
 }
 
 export function readStoredAdminToken(storageKey: string): StoredAdminToken | null {
+  removeLegacySessionStorageValue(storageKey);
   const cookieRaw = readCookieValue(storageKey);
   const fromCookie = parseTokenPayload(cookieRaw);
   if (fromCookie) {
     return fromCookie;
   }
   if (cookieRaw !== null) {
-    writeCookieValue(storageKey, null);
+    clearCookieValue(storageKey);
   }
-
-  const sessionRaw = readSessionStorageValue(storageKey);
-  const fromSession = parseTokenPayload(sessionRaw);
-  if (fromSession) {
-    writeCookieValue(storageKey, JSON.stringify(fromSession));
-    return fromSession;
-  }
-  if (sessionRaw !== null) {
-    writeSessionStorageValue(storageKey, null);
-  }
-
   return null;
 }
 
 export function writeStoredAdminToken(storageKey: string, value: StoredAdminToken | null): void {
   const serialized = value ? JSON.stringify(value) : null;
   writeCookieValue(storageKey, serialized);
-  writeSessionStorageValue(storageKey, serialized);
+  removeLegacySessionStorageValue(storageKey);
   broadcastAuthChange(storageKey, value !== null);
+}
+
+export function clearStoredAdminToken(storageKey: string): void {
+  writeStoredAdminToken(storageKey, null);
 }
 
 export function subscribeAdminAuthChanges(listener: () => void): () => void {

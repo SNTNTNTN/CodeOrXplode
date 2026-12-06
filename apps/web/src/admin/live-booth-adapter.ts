@@ -23,6 +23,7 @@ import {
 } from './booth-contract';
 import { createMockBoothAdapter } from './mock-booth-adapter';
 import {
+  clearStoredAdminToken,
   readStoredAdminToken,
   writeStoredAdminToken,
   type StoredAdminToken,
@@ -246,7 +247,7 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
   const channels = new Map<string, SpectatorChannel>();
 
   function hasBrowserStorage(): boolean {
-    return typeof document !== 'undefined' || (typeof window !== 'undefined' && Boolean(window.sessionStorage));
+    return typeof document !== 'undefined';
   }
 
   function activeToken(): StoredAdminToken | null {
@@ -255,14 +256,14 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
     }
     if (authToken && authToken.expiresAtMs <= Date.now()) {
       authToken = null;
-      writeStoredAdminToken(storageKey, null);
+      clearStoredAdminToken(storageKey);
     }
     return authToken;
   }
 
   function clearToken(): void {
     authToken = null;
-    writeStoredAdminToken(storageKey, null);
+    clearStoredAdminToken(storageKey);
   }
 
   function requireAdminHeaders(): Record<string, string> {

@@ -31,7 +31,11 @@ import {
   validateNewEventName,
   validateRewardPolicyUpdate,
 } from './settings-validation';
-import { readStoredAdminToken, writeStoredAdminToken } from './admin-session-storage';
+import {
+  clearStoredAdminToken,
+  readStoredAdminToken,
+  writeStoredAdminToken,
+} from './admin-session-storage';
 import { buildEventPlayPath } from '../game/player-paths';
 
 interface StoredResult {
@@ -587,10 +591,10 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         authExpiresAtMs = readStoredAdminToken(storageKey)?.expiresAtMs ?? null;
       }
       const authenticated = authExpiresAtMs !== null && authExpiresAtMs > nowMs();
-      if (!authenticated) {
+      if (!authenticated && authExpiresAtMs !== null) {
         authExpiresAtMs = null;
         if (persistAuthInBrowser) {
-          writeStoredAdminToken(storageKey, null);
+          clearStoredAdminToken(storageKey);
         }
       }
       return {
@@ -650,7 +654,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     async logoutAdmin() {
       authExpiresAtMs = null;
       if (persistAuthInBrowser) {
-        writeStoredAdminToken(storageKey, null);
+        clearStoredAdminToken(storageKey);
       }
     },
 
