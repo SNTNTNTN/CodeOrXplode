@@ -182,6 +182,23 @@ export function DeviceScene({
         />
       ) : (
         <>
+          {timerText ? (
+            <time
+              aria-label={`Time remaining ${timerText}`}
+              style={{
+                alignSelf: 'center',
+                fontFamily: BRAND_TOKENS.fontMono,
+                fontSize: 40,
+                fontWeight: 800,
+                lineHeight: 1,
+                fontVariantNumeric: 'tabular-nums',
+                color: BRAND_TOKENS.danger,
+                textShadow: '0 0 10px rgb(255 2 29 / 55%)',
+              }}
+            >
+              {timerText}
+            </time>
+          ) : null}
           <div
             data-testid="device-swipe-area"
             onPointerDown={handlePointerDown}

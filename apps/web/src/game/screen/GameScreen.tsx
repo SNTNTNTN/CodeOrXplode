@@ -117,7 +117,7 @@ export function GameScreen({
   return (
     <PlayerShell headerMeta={<MuteButton muted={muted} onToggleMuted={toggleMuted} />}>
       <ConnectionStatus mode={mode} connection={connection} pendingCount={pendingModuleIds.length} preparation={preparation} />
-      <GameHud view={view} />
+      {finished ? null : <GameHud view={view} />}
       {finished ? (
         <RoundResult
           eventId={eventId}
@@ -133,48 +133,52 @@ export function GameScreen({
           onPlayAgain={onPlayAgain}
         />
       ) : null}
-      <SoloPanelSwitch panel={panel} onChange={setPanel} />
-      <div id="solo-panel-manual" className="player-section game-panel" hidden={panel !== 'manual'}>
-        <ManualView book={visibleManual} />
-      </div>
-      <div id="solo-panel-device" className="player-section game-panel" hidden={panel !== 'device'}>
-        {finished ? null : placements
-          .filter((placement) => mountedInstanceIds.includes(placement.instanceId))
-          .map((placement) => (
-            <ModuleOverlay
-              key={placement.instanceId}
-              moduleId={placement.moduleId}
-              publicState={publicStates[placement.moduleId]}
-              solved={view.solvedModuleIds.includes(placement.moduleId)}
-              lastAttempt={attempts[placement.moduleId]}
-              pending={pendingModuleIds.includes(placement.moduleId)}
-              disabled={view.status !== 'playing'}
-              hidden={placement.instanceId !== openPlacement?.instanceId}
-              remainingMs={view.remainingMs}
-              active={panel === 'device' && placement.instanceId === openPlacement?.instanceId}
-              onAction={(payload) => sendAction(placement.moduleId, payload)}
-              onBack={() => setOpenInstanceId(null)}
-            />
-          ))}
-        <div hidden={openPlacement !== undefined}>
-          <DeviceScene
-            placements={placements}
-            statuses={statuses}
-            moduleLabels={MODULE_LABELS}
-            publicStates={publicStates}
-            timerText={timerText}
-            strikes={view.strikes}
-            maxStrikes={view.maxStrikes}
-            bombMode={bombMode}
-            serial={serial}
-            stickerProduct={stickerProduct}
-            decals={decals}
-            disabled={finished}
-            renderMode={renderMode}
-            onSelectModule={openModule}
-          />
-        </div>
-      </div>
+      {finished ? null : (
+        <>
+          <SoloPanelSwitch panel={panel} onChange={setPanel} />
+          <div id="solo-panel-manual" className="player-section game-panel" hidden={panel !== 'manual'}>
+            <ManualView book={visibleManual} />
+          </div>
+          <div id="solo-panel-device" className="player-section game-panel" hidden={panel !== 'device'}>
+            {placements
+              .filter((placement) => mountedInstanceIds.includes(placement.instanceId))
+              .map((placement) => (
+                <ModuleOverlay
+                  key={placement.instanceId}
+                  moduleId={placement.moduleId}
+                  publicState={publicStates[placement.moduleId]}
+                  solved={view.solvedModuleIds.includes(placement.moduleId)}
+                  lastAttempt={attempts[placement.moduleId]}
+                  pending={pendingModuleIds.includes(placement.moduleId)}
+                  disabled={view.status !== 'playing'}
+                  hidden={placement.instanceId !== openPlacement?.instanceId}
+                  remainingMs={view.remainingMs}
+                  active={panel === 'device' && placement.instanceId === openPlacement?.instanceId}
+                  onAction={(payload) => sendAction(placement.moduleId, payload)}
+                  onBack={() => setOpenInstanceId(null)}
+                />
+              ))}
+            <div hidden={openPlacement !== undefined}>
+              <DeviceScene
+                placements={placements}
+                statuses={statuses}
+                moduleLabels={MODULE_LABELS}
+                publicStates={publicStates}
+                timerText={timerText}
+                strikes={view.strikes}
+                maxStrikes={view.maxStrikes}
+                bombMode={bombMode}
+                serial={serial}
+                stickerProduct={stickerProduct}
+                decals={decals}
+                disabled={finished}
+                renderMode={renderMode}
+                onSelectModule={openModule}
+              />
+            </div>
+          </div>
+        </>
+      )}
     </PlayerShell>
   );
 }
