@@ -11,6 +11,7 @@ import {
   type ReplayResult,
 } from '@codeorxplode/game-engine/replay';
 import { withTransaction, type Db } from '../database/index.js';
+import { toRoundSettings, type EventService } from '../events/index.js';
 import { createToken, DEFAULT_ROUND_SETTINGS, DIFFICULTIES, hashToken, tokenMatchesHash } from '../sessions/index.js';
 import { parseOfflinePayload, type OfflineClaim, type OfflineResultPayload } from './offline-payload.js';
 
@@ -26,6 +27,7 @@ export type OfflineImportStatus = 'pending' | 'approved' | 'rejected';
 
 export interface OfflineTicket {
   readonly sessionId: string;
+  readonly eventId: string | null;
   readonly seed: string;
   readonly token: string;
   readonly engineVersion: string;
@@ -78,6 +80,7 @@ export interface OfflineResultServiceOptions {
   db: Db;
   now?: () => number;
   roundSettings?: Partial<Omit<RoundSettings, 'difficulty'>>;
+  events?: EventService;
 }
 
 interface TicketRow {
@@ -200,7 +203,7 @@ function finishedRoundState(replay: EngineReplay, result: ReplayResult): RoundSt
   };
 }
 
-export function createOfflineResultService({ db, now = Date.now, roundSettings }: OfflineResultServiceOptions) {
+export function createOfflineResultService({ db, now = Date.now, roundSettings, events }: OfflineResultServiceOptions) {
   const baseSettings = { ...DEFAULT_ROUND_SETTINGS, ...roundSettings, mode: 'solo' as const };
 
   const insertTicket = db.prepare(`
@@ -209,7 +212,7 @@ export function createOfflineResultService({ db, now = Date.now, roundSettings }
        event_id)
     VALUES
       (@sessionId, @seed, @engineVersion, @moduleId, @settings, @tokenHash, @nickname, @participantId, @difficulty, @issuedAtMs,
-       (SELECT id FROM events WHERE is_current = 1 AND active = 1 LIMIT 1))
+       @eventId)
   `);
   const selectTicket = db.prepare('SELECT * FROM offline_tickets WHERE session_id = ?');
   const selectImport = db.prepare('SELECT * FROM offline_imports WHERE import_id = ?');
@@ -276,19 +279,49 @@ export function createOfflineResultService({ db, now = Date.now, roundSettings }
     return row;
   }
 
-  function issueTicket(input: { nickname?: unknown; participantId?: unknown; moduleId?: unknown; difficulty?: unknown }) {
+  function resolveTicketEvent(eventId: unknown) {
+    if (!events) return undefined;
+    if (eventId === undefined || eventId === null || (typeof eventId === 'string' && eventId.trim() === '')) {
+      return events.getActive();
+    }
+    if (typeof eventId !== 'string') {
+      throw new OfflineResultError('INVALID_INPUT', 'eventId must be a string');
+    }
+    let id: number;
+    try {
+      id = events.resolveStrictEventId(eventId.trim());
+    } catch {
+      throw new OfflineResultError('NOT_FOUND', 'Event not found');
+    }
+    const event = events.getById(id);
+    if (event.status !== 'active' || !event.settings.acceptingSessions) {
+      throw new OfflineResultError('CONFLICT', 'This event is not accepting new rounds right now');
+    }
+    return event;
+  }
+
+  function issueTicket(input: {
+    nickname?: unknown;
+    participantId?: unknown;
+    moduleId?: unknown;
+    difficulty?: unknown;
+    eventId?: unknown;
+  }) {
     const nickname = requireText(input.nickname, 'nickname', MAX_NICKNAME_LENGTH);
     const participantId =
       input.participantId === undefined ? null : requireText(input.participantId, 'participantId', MAX_ID_LENGTH);
+    const event = resolveTicketEvent(input.eventId);
     const moduleId = parseModuleId(input.moduleId);
-    const difficulty = parseDifficulty(input.difficulty);
+    const difficulty = parseDifficulty(input.difficulty ?? event?.settings.difficulty);
+    const ticketSettings: RoundSettings = event ? { ...toRoundSettings(event.settings), difficulty } : { ...baseSettings, difficulty };
     const ticket: OfflineTicket = {
       sessionId: randomUUID(),
+      eventId: event ? String(event.id) : null,
       seed: randomUUID(),
       token: createToken(),
       engineVersion: ENGINE_VERSION,
       moduleId,
-      settings: { ...baseSettings, difficulty },
+      settings: ticketSettings,
       issuedAtMs: now(),
     };
     insertTicket.run({
@@ -302,6 +335,7 @@ export function createOfflineResultService({ db, now = Date.now, roundSettings }
       participantId,
       difficulty,
       issuedAtMs: ticket.issuedAtMs,
+      eventId: event?.id ?? null,
     });
     return ticket;
   }

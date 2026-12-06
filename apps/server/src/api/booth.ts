@@ -58,6 +58,21 @@ export function createBoothRouter(deps: BoothRouterDependencies): express.Router
   );
 
   router.get(
+    '/events/:eventId',
+    handle((req, res) => {
+      const event = events.getById(events.resolveStrictEventId(req.params.eventId));
+      res.json({
+        event: {
+          eventId: event.settings.eventId,
+          eventName: event.settings.eventName,
+          status: event.status,
+          acceptingSessions: event.settings.acceptingSessions,
+        },
+      });
+    }),
+  );
+
+  router.get(
     '/settings',
     handle((req, res) => {
       res.json({ settings: events.getById(events.resolveEventId(query(req, 'eventId'))).settings });

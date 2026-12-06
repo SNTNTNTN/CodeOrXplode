@@ -25,7 +25,8 @@ function OnlineGameScreen({ source, ...options }: ScreenOptions & { readonly sou
   });
   const preparation = useOfflinePreparation(source.storage, source.ticketRequest);
   const navigate = useNavigate();
-  const serverFinished = controller.model.status === 'solved' || controller.model.status === 'failed';
+  const serverFinished =
+    controller.connection === 'online' && (controller.model.status === 'solved' || controller.model.status === 'failed');
 
   useEffect(() => {
     if (!serverFinished) {
@@ -35,12 +36,12 @@ function OnlineGameScreen({ source, ...options }: ScreenOptions & { readonly sou
     void clearActiveRounds(source.storage)
       .catch(() => undefined)
       .then(() => {
-        if (!cancelled) navigate(buildResultPath(source.sessionId), { replace: true });
+        if (!cancelled) navigate(buildResultPath(source.sessionId, options.eventId), { replace: true });
       });
     return () => {
       cancelled = true;
     };
-  }, [serverFinished, navigate, source.storage, source.sessionId]);
+  }, [serverFinished, navigate, source.storage, source.sessionId, options.eventId]);
 
   return <GameScreen {...options} controller={controller} preparation={preparation} onPlayAgain={() => void clearActiveRounds(source.storage)} />;
 }

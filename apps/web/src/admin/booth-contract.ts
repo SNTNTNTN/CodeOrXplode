@@ -176,6 +176,16 @@ export interface OfflineResultImport {
   readonly reviewedAtMs?: number;
 }
 
+export interface SessionResultImport {
+  readonly sessionId: string;
+  readonly playerName: string;
+  readonly status: string;
+  readonly strikes: number;
+  readonly scoreMs: number | null;
+  readonly solvedCount: number;
+  readonly totalCount: number;
+}
+
 export interface EventStats {
   readonly eventId: string;
   readonly totalRounds: number;
@@ -258,6 +268,7 @@ export type SpectatorListener = (snapshot: SpectatorSnapshot) => void;
 export interface BoothAdapter {
   readonly isMock: boolean;
   getAuthState(): Promise<AdminAuthState>;
+  verifyAdminSession(): Promise<boolean>;
   loginAdmin(password: string): Promise<AdminLoginResult>;
   logoutAdmin(): Promise<void>;
   listEvents(): Promise<readonly EventSummary[]>;
@@ -283,6 +294,7 @@ export interface BoothAdapter {
   importOfflineResult(rawPayload: string): Promise<OfflineResultImport>;
   approveOfflineResult(importId: string): Promise<OfflineResultImport>;
   rejectOfflineResult(importId: string, reason: string): Promise<OfflineResultImport>;
+  importSessionResult(rawPayload: string): Promise<SessionResultImport>;
   getEventStats(eventId?: string): Promise<EventStats>;
   exportStatsCsv(): Promise<string>;
   getSpectatorSnapshot(sessionId?: string, eventId?: string): Promise<SpectatorSnapshot>;

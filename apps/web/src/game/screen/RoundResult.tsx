@@ -4,8 +4,9 @@ import {
   type OfflineResultExport,
   type OfflineResultSyncStatus,
 } from '../../offline/index.js';
-import { PLAYER_PATHS } from '../player-paths.js';
+import { buildEventPath, PLAYER_PATHS } from '../player-paths.js';
 import { formatRemainingTime, type GameRoundView, type RoundMode } from '../round/game-round.js';
+import { OfflineResultQr } from './OfflineResultQr.js';
 
 const FAILURE_MESSAGES: Readonly<Record<'expired' | 'max-strikes', string>> = {
   expired: 'The timer ran out.',
@@ -13,9 +14,11 @@ const FAILURE_MESSAGES: Readonly<Record<'expired' | 'max-strikes', string>> = {
 };
 
 export interface RoundResultProps {
+  readonly eventId?: string;
   readonly view: GameRoundView;
   readonly mode: RoundMode;
   readonly offlineResult: OfflineResultExport | null;
+  readonly offlineCode?: string | null;
   readonly offlineSyncStatus?: OfflineResultSyncStatus;
   readonly offlineSyncError?: string | null;
   readonly onRetryOfflineSync?: () => void;
@@ -27,19 +30,26 @@ function ResultRecording({
   mode,
   view,
   offlineResult,
+  offlineCode,
   offlineSyncStatus = 'pending',
   offlineSyncError = null,
   onRetryOfflineSync,
   resultError,
-}: Omit<RoundResultProps, 'onPlayAgain'>) {
+}: Omit<RoundResultProps, 'onPlayAgain' | 'eventId'>) {
   if (mode === 'practice') {
     return <p className="game-result-note">Practice round. This result is not recorded.</p>;
   }
   if (mode === 'online') {
+    if (offlineCode !== undefined) {
+      return <OfflineResultQr code={offlineCode} />;
+    }
     return (
-      <p className="game-result-note">
-        {view.awaitingConfirmation ? 'Waiting for the server to confirm the result…' : 'Result saved on the booth server.'}
-      </p>
+      <>
+        {resultError ? <p role="alert" className="game-result-note" data-tone="danger">The offline moves could not be synced: {resultError}</p> : null}
+        <p className="game-result-note">
+          {view.awaitingConfirmation ? 'Waiting for the server to confirm the result…' : 'Result saved on the booth server.'}
+        </p>
+      </>
     );
   }
   if (resultError) {
@@ -73,9 +83,11 @@ function ResultRecording({
 }
 
 export function RoundResult({
+  eventId,
   view,
   mode,
   offlineResult,
+  offlineCode,
   offlineSyncStatus,
   offlineSyncError,
   onRetryOfflineSync,
@@ -84,6 +96,7 @@ export function RoundResult({
 }: RoundResultProps) {
   const solved = view.status === 'solved';
   const failureMessage = view.reason === 'expired' || view.reason === 'max-strikes' ? FAILURE_MESSAGES[view.reason] : null;
+  const playAgainPath = eventId ? buildEventPath(PLAYER_PATHS.setup, eventId) : PLAYER_PATHS.setup;
 
   return (
     <section
@@ -102,12 +115,13 @@ export function RoundResult({
         mode={mode}
         view={view}
         offlineResult={offlineResult}
+        offlineCode={offlineCode}
         offlineSyncStatus={offlineSyncStatus}
         offlineSyncError={offlineSyncError}
         onRetryOfflineSync={onRetryOfflineSync}
         resultError={resultError}
       />
-      <Link to={PLAYER_PATHS.setup} onClick={onPlayAgain} className="player-button">
+      <Link to={playAgainPath} onClick={onPlayAgain} className="player-button">
         Play again
       </Link>
     </section>

@@ -105,7 +105,9 @@ function count(server: CodeOrXplodeServer, sql: string, ...params: unknown[]): n
 }
 
 async function createPlayer(baseUrl: string, index: number, participantId = `qa-participant-${index}`): Promise<Player> {
-  const created = await api(baseUrl, 'POST', '/sessions', { nickname: `QA ${index}`, participantId });
+  const events = await api(baseUrl, 'GET', '/events');
+  const eventId = events.data.currentEventId as string;
+  const created = await api(baseUrl, 'POST', '/sessions', { nickname: `QA ${index}`, participantId, eventId });
   if (created.status !== 201) throw new Error(`create session failed: ${created.status} ${JSON.stringify(created.data)}`);
   return { sessionId: created.data.sessionId, playerToken: created.data.playerToken, participantId };
 }

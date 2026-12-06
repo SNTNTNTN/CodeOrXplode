@@ -307,6 +307,10 @@
 }
 
 .booth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   padding: 0.48rem 0.9rem;
   border-radius: 6px;
   border: 1px solid #32343c;
@@ -314,6 +318,7 @@
   color: var(--jb-text);
   font-size: 0.86rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 

@@ -1,5 +1,9 @@
-import { PlayerSetupScreen } from '../game/index.js';
+import { PlayerEventGate, PlayerSetupScreen } from '../game/index.js';
 
 export function PlayPage() {
-  return <PlayerSetupScreen />;
+  return (
+    <PlayerEventGate>
+      {(event) => <PlayerSetupScreen eventId={event.eventId} eventName={event.eventName} />}
+    </PlayerEventGate>
+  );
 }

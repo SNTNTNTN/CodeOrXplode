@@ -1,16 +1,23 @@
 export { StartScreen } from './StartScreen.js';
+export type { StartScreenProps } from './StartScreen.js';
 export { PlayerSetupScreen } from './PlayerSetupScreen.js';
 export type { PlayerSetupScreenProps } from './PlayerSetupScreen.js';
+export { InvalidEventScreen, PlayerEventGate } from './PlayerEventGate.js';
+export type { InvalidEventReason, InvalidEventScreenProps, PlayerEventGateProps, ValidatedPlayerEvent } from './PlayerEventGate.js';
 export { LobbyScreen } from './LobbyScreen.js';
 export type { LobbyScreenProps } from './LobbyScreen.js';
 export { LobbyView } from './LobbyView.js';
 export {
+  EVENT_ID_PARAM,
   LOBBY_PARTICIPANT_PARAM,
   OFFLINE_MODULE_PARAM,
   PLAYER_PATHS,
+  buildEventPath,
+  buildEventPlayPath,
   buildJoinPath,
   buildLobbyPath,
   buildResultPath,
+  parseEventIdParam,
   readGameNavigationState,
 } from './player-paths.js';
 export type { GameNavigationState } from './player-paths.js';

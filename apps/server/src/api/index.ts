@@ -14,6 +14,7 @@ const STATUS_BY_ERROR: Record<SessionErrorCode, number> = {
   UNAUTHORIZED: 401,
   INVALID_INPUT: 400,
   NOT_ACCEPTING: 409,
+  CONFLICT: 409,
 };
 
 export interface ApiDependencies {
@@ -58,8 +59,8 @@ export function createApiRouter({ sessions, adminAuth }: ApiDependencies): expre
   router.post(
     '/sessions',
     handle((req, res) => {
-      const { nickname, participantId, difficulty } = body(req);
-      res.status(201).json(sessions.create({ nickname, participantId, difficulty }));
+      const { nickname, participantId, difficulty, eventId } = body(req);
+      res.status(201).json(sessions.create({ nickname, participantId, difficulty, eventId }));
     }),
   );
 
@@ -85,6 +86,21 @@ export function createApiRouter({ sessions, adminAuth }: ApiDependencies): expre
       res.json(
         sessions.submitAction(req.params.sessionId, readBearerToken(req), { actionId, moduleId, revision, payload }),
       );
+    }),
+  );
+
+  router.post(
+    '/sessions/:sessionId/offline-actions',
+    handle((req, res) => {
+      res.json({ session: sessions.submitOfflineActions(req.params.sessionId, readBearerToken(req), body(req).actions) });
+    }),
+  );
+
+  router.post(
+    '/admin/sessions/offline-import',
+    requireAdmin,
+    handle((req, res) => {
+      res.json({ session: sessions.importOfflinePayload(body(req).payload) });
     }),
   );
 

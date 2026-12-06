@@ -7,6 +7,7 @@ export type RoundResultOutcome = 'defused' | 'exploded' | 'in-progress';
 
 export interface RoundResultSummary {
   readonly sessionId: string;
+  readonly eventId: string | null;
   readonly nickname: string;
   readonly outcome: RoundResultOutcome;
   readonly scoreMs: number | null;
@@ -44,6 +45,7 @@ export function toRoundResultSummary(session: SessionView): RoundResultSummary {
   const scoreMs = outcome === 'defused' ? session.scoreMs : null;
   return {
     sessionId: session.sessionId,
+    eventId: session.eventId ?? null,
     nickname: session.nickname,
     outcome,
     scoreMs,

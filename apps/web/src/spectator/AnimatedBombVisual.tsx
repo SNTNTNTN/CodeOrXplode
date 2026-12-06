@@ -16,6 +16,8 @@ export interface AnimatedBombVisualProps {
   readonly latestShot?: PublicFunctionShooterShot;
 }
 
+const CONTEXT_RECOVERY_DELAY_MS = 3000;
+
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false;
@@ -37,10 +39,26 @@ export function AnimatedBombVisual({
   const safeTotalModules = Math.max(1, totalModules);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const shakerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<BombWebGLScene | null>(null);
   const dragRef = useRef<{ readonly pointerId: number; lastX: number; lastY: number } | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [canvasEpoch, setCanvasEpoch] = useState(0);
+
+  const renderState = {
+    mode,
+    timerText,
+    strikes,
+    maxStrikes: safeMaxStrikes,
+    solvedModules,
+    totalModules: safeTotalModules,
+    shakeKey,
+    latestShot,
+    reducedMotion: prefersReducedMotion(),
+  };
+  const renderStateRef = useRef(renderState);
+  renderStateRef.current = renderState;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -49,44 +67,66 @@ export function AnimatedBombVisual({
     }
 
     let scene: BombWebGLScene | null = null;
-    try {
-      scene = new BombWebGLScene(canvas, {
-        mode,
-        timerText,
-        strikes,
-        maxStrikes: safeMaxStrikes,
-        solvedModules,
-        totalModules: safeTotalModules,
-        shakeKey,
-        latestShot,
-        reducedMotion: prefersReducedMotion(),
-      });
-      sceneRef.current = scene;
-      setWebglFailed(false);
-    } catch {
-      sceneRef.current = null;
-      setWebglFailed(true);
+    let remountTimer: number | undefined;
+
+    function scheduleRemount() {
+      window.clearTimeout(remountTimer);
+      remountTimer = window.setTimeout(() => setCanvasEpoch((epoch) => epoch + 1), CONTEXT_RECOVERY_DELAY_MS);
     }
 
+    function createScene() {
+      scene?.dispose();
+      try {
+        scene = new BombWebGLScene(canvas!, renderStateRef.current);
+        sceneRef.current = scene;
+        setWebglFailed(false);
+      } catch {
+        scene = null;
+        sceneRef.current = null;
+        setWebglFailed(true);
+        scheduleRemount();
+      }
+    }
+
+    function handleContextLost(event: Event) {
+      event.preventDefault();
+      scene?.dispose();
+      scene = null;
+      sceneRef.current = null;
+      scheduleRemount();
+    }
+
+    function handleContextRestored() {
+      window.clearTimeout(remountTimer);
+      createScene();
+    }
+
+    canvas.addEventListener('webglcontextlost', handleContextLost);
+    canvas.addEventListener('webglcontextrestored', handleContextRestored);
+    createScene();
+
     return () => {
+      window.clearTimeout(remountTimer);
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       sceneRef.current = null;
       scene?.dispose();
     };
-  }, []);
+  }, [canvasEpoch]);
 
   useEffect(() => {
-    sceneRef.current?.updateState({
-      mode,
-      timerText,
-      strikes,
-      maxStrikes: safeMaxStrikes,
-      solvedModules,
-      totalModules: safeTotalModules,
-      shakeKey,
-      latestShot,
-      reducedMotion: prefersReducedMotion(),
-    });
+    sceneRef.current?.updateState(renderState);
   }, [mode, timerText, strikes, safeMaxStrikes, solvedModules, safeTotalModules, shakeKey, latestShot]);
+
+  useEffect(() => {
+    const shaker = shakerRef.current;
+    if (!shaker || shakeKey === 0) {
+      return;
+    }
+    shaker.classList.remove('jb-cube-shaker-hit');
+    void shaker.offsetWidth;
+    shaker.classList.add('jb-cube-shaker-hit');
+  }, [shakeKey]);
 
   const allowInspectDrag = !import.meta.env.PROD;
 
@@ -127,10 +167,7 @@ export function AnimatedBombVisual({
 
   return (
     <div className={`jb-bomb-stage jb-bomb-${mode}`} aria-hidden="true">
-      <div
-        key={shakeKey > 0 ? `shake-${shakeKey}` : 'steady'}
-        className={`jb-cube-shaker ${shakeKey > 0 ? 'jb-cube-shaker-hit' : ''}`}
-      >
+      <div ref={shakerRef} className="jb-cube-shaker">
         {webglFailed ? (
           <div className="jb-bomb-fallback">
             <div className="jb-face-trim" />
@@ -158,20 +195,20 @@ export function AnimatedBombVisual({
               ))}
             </div>
           </div>
-        ) : (
-          <div className="jb-bomb-canvas-wrap">
-            <canvas
-              ref={canvasRef}
-              className={`jb-bomb-canvas ${allowInspectDrag ? 'is-interactive' : ''} ${
-                isDragging ? 'is-dragging' : ''
-              }`}
-              onPointerDown={allowInspectDrag ? handlePointerDown : undefined}
-              onPointerMove={allowInspectDrag ? handlePointerMove : undefined}
-              onPointerUp={allowInspectDrag ? handlePointerUp : undefined}
-              onPointerCancel={allowInspectDrag ? handlePointerUp : undefined}
-            />
-          </div>
-        )}
+        ) : null}
+        <div className="jb-bomb-canvas-wrap" style={webglFailed ? { display: 'none' } : undefined}>
+          <canvas
+            key={canvasEpoch}
+            ref={canvasRef}
+            className={`jb-bomb-canvas ${allowInspectDrag ? 'is-interactive' : ''} ${
+              isDragging ? 'is-dragging' : ''
+            }`}
+            onPointerDown={allowInspectDrag ? handlePointerDown : undefined}
+            onPointerMove={allowInspectDrag ? handlePointerMove : undefined}
+            onPointerUp={allowInspectDrag ? handlePointerUp : undefined}
+            onPointerCancel={allowInspectDrag ? handlePointerUp : undefined}
+          />
+        </div>
       </div>
       <div className="jb-cube-shadow" />
       {!import.meta.env.PROD && !webglFailed ? (

@@ -59,9 +59,9 @@ export function getSubmitLabel(form: SetupForm): string {
   return form.duoAction === 'join' ? 'Join Duo session' : 'Create Duo session';
 }
 
-export async function submitSetupRequest(adapter: SessionAdapter, request: SetupRequest): Promise<string> {
+export async function submitSetupRequest(adapter: SessionAdapter, request: SetupRequest, eventId?: string): Promise<string> {
   const membership = request.kind === 'join'
     ? await adapter.joinSession({ nickname: request.nickname, joinCode: request.joinCode })
     : await adapter.createSession({ nickname: request.nickname, mode: request.mode });
-  return buildLobbyPath(membership.session.sessionId, membership.participantId);
+  return buildLobbyPath(membership.session.sessionId, membership.participantId, eventId);
 }

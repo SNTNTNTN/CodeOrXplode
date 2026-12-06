@@ -18,6 +18,7 @@ import { SoloPanelSwitch, type SoloPanel } from './SoloPanelSwitch.js';
 import './game-screen.css';
 
 export interface GameScreenProps {
+  readonly eventId?: string;
   readonly controller: RoundController;
   readonly preparation?: OfflinePreparation | null;
   readonly onPlayAgain?: () => void;
@@ -28,6 +29,7 @@ export interface GameScreenProps {
 }
 
 export function GameScreen({
+  eventId,
   controller,
   preparation = null,
   onPlayAgain = () => undefined,
@@ -43,6 +45,7 @@ export function GameScreen({
     pendingModuleIds,
     attempts,
     offlineResult,
+    offlineCode,
     offlineSyncStatus,
     offlineSyncError,
     retryOfflineSync,
@@ -91,9 +94,11 @@ export function GameScreen({
       <GameHud view={view} />
       {finished ? (
         <RoundResult
+          eventId={eventId}
           view={view}
           mode={mode}
           offlineResult={offlineResult}
+          offlineCode={offlineCode}
           offlineSyncStatus={offlineSyncStatus}
           offlineSyncError={offlineSyncError}
           onRetryOfflineSync={retryOfflineSync}

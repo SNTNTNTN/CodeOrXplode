@@ -16,8 +16,12 @@ import type {
   RewardClaim,
   RewardInventorySummary,
   RewardPolicyUpdate,
+  SessionResultImport,
   SpectatorSessionSummary,
 } from './booth-contract';
+import { subscribeAdminAuthChanges } from './admin-session-storage';
+import { buildSpectatorEventPath } from './event-query';
+import { formatDurationMs } from './format-ms';
 import { defaultBoothAdapter } from './live-booth-adapter';
 import { RewardsOverview } from './rewards';
 import { EventStatsPanel } from './stats';
@@ -27,6 +31,28 @@ import jetbrainsMonoWhite from '../spectator/assets/jetbrains-mono-white.svg';
 import './admin.css';
 
 type AdminTab = 'settings' | 'rewards' | 'offline' | 'leaderboard' | 'stats';
+
+type QrImportState =
+  | { readonly kind: 'working' }
+  | { readonly kind: 'done'; readonly result: SessionResultImport }
+  | { readonly kind: 'failed'; readonly message: string };
+
+const IMPORT_HASH_PREFIX = '#import=';
+
+function takeImportCode(): string | null {
+  if (typeof window === 'undefined' || !window.location.hash.startsWith(IMPORT_HASH_PREFIX)) {
+    return null;
+  }
+  const code = decodeURIComponent(window.location.hash.slice(IMPORT_HASH_PREFIX.length));
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  return code || null;
+}
+
+function describeImport(result: SessionResultImport): string {
+  const outcome = result.status === 'solved' ? 'Defused' : result.status === 'failed' ? 'Exploded' : result.status;
+  const score = result.status === 'solved' && result.scoreMs !== null ? ` · score ${formatDurationMs(result.scoreMs)}` : '';
+  return `${result.playerName}: ${outcome} · solved ${result.solvedCount}/${result.totalCount} · strikes ${result.strikes}${score}`;
+}
 
 export interface AdminViewProps {
   readonly adapter?: BoothAdapter;
@@ -52,6 +78,7 @@ export function AdminView({
   const [stats, setStats] = useState<EventStats | null>(null);
   const [busyClaimId, setBusyClaimId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [qrImport, setQrImport] = useState<QrImportState | null>(null);
   const [showDevNav] = useDevNavToggle(false);
 
   const syncAuthStateOnError = useCallback(async () => {
@@ -103,27 +130,54 @@ export function AdminView({
 
   useEffect(() => {
     let active = true;
-    adapter
-      .getAuthState()
-      .then((nextAuth) => {
-        if (!active) {
-          return;
-        }
-        setAuthState(nextAuth);
-        if (nextAuth.authenticated) {
-          void loadAll();
-        }
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          setErrorMessage(error instanceof Error ? error.message : 'Failed to check admin auth');
-        }
-      });
+    let wasAuthenticated = false;
+
+    const refreshAuth = () => {
+      adapter
+        .getAuthState()
+        .then((nextAuth) => {
+          if (!active) {
+            return;
+          }
+          setAuthState(nextAuth);
+          if (nextAuth.authenticated && !wasAuthenticated) {
+            void loadAll();
+          }
+          wasAuthenticated = nextAuth.authenticated;
+        })
+        .catch((error: unknown) => {
+          if (active) {
+            setErrorMessage(error instanceof Error ? error.message : 'Failed to check admin auth');
+          }
+        });
+    };
+
+    refreshAuth();
+    const unsubscribe = subscribeAdminAuthChanges(refreshAuth);
 
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [adapter, loadAll]);
+
+  useEffect(() => {
+    if (!authState.authenticated) {
+      return;
+    }
+    const code = takeImportCode();
+    if (!code) {
+      return;
+    }
+    setQrImport({ kind: 'working' });
+    adapter.importSessionResult(code).then(
+      (result) => {
+        setQrImport({ kind: 'done', result });
+        void loadAll();
+      },
+      (error: unknown) => setQrImport({ kind: 'failed', message: error instanceof Error ? error.message : 'Failed to import the result' }),
+    );
+  }, [adapter, authState.authenticated, loadAll]);
 
   async function handleLogin(password: string): Promise<AdminLoginResult> {
     const result = await adapter.loginAdmin(password);
@@ -277,6 +331,14 @@ export function AdminView({
           ) : (
             <span className="booth-live-banner">LIVE API</span>
           )}
+          <a
+            className="booth-btn"
+            href={settings ? buildSpectatorEventPath(settings.eventId) : '/spectator'}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open Spectator
+          </a>
           <button type="button" className="booth-btn" onClick={() => void handleLogout()}>
             Sign Out
           </button>
@@ -288,6 +350,13 @@ export function AdminView({
           <div className="booth-error" role="alert">
             {errorMessage}
           </div>
+        ) : null}
+        {qrImport?.kind === 'working' ? <div className="booth-success" role="status">Importing the scanned result…</div> : null}
+        {qrImport?.kind === 'done' ? (
+          <div className="booth-success" role="status">Result recorded from QR code. {describeImport(qrImport.result)}</div>
+        ) : null}
+        {qrImport?.kind === 'failed' ? (
+          <div className="booth-error" role="alert">The scanned result could not be recorded: {qrImport.message}</div>
         ) : null}
 
         <EventSelectorBar

@@ -7,6 +7,7 @@ export const OFFLINE_TICKETS_PATH = '/api/offline/tickets';
 
 export interface OfflineTicket {
   readonly sessionId: string;
+  readonly eventId?: string | null;
   readonly seed: string;
   readonly token: string;
   readonly engineVersion: string;
@@ -17,6 +18,7 @@ export interface OfflineTicket {
 
 export interface OfflineTicketRequest {
   readonly nickname: string;
+  readonly eventId?: string;
   readonly participantId?: string;
   readonly moduleId?: ReplayModuleId;
   readonly difficulty?: string;

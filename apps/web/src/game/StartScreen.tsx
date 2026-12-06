@@ -1,14 +1,20 @@
 import { Link } from 'react-router';
-import { PLAYER_PATHS } from './player-paths.js';
+import { buildEventPath, PLAYER_PATHS } from './player-paths.js';
 import { PlayerShell, TimerText } from './PlayerShell.js';
 import './start-screen.css';
 
 const STEPS = ['Pick a nickname', 'Get ready', 'Defuse all modules before time runs out'] as const;
 
-export function StartScreen() {
+export interface StartScreenProps {
+  readonly eventId: string;
+  readonly eventName?: string;
+}
+
+export function StartScreen({ eventId, eventName }: StartScreenProps) {
   return (
     <PlayerShell>
       <section className="player-section start-screen-hero" aria-labelledby="start-title">
+        {eventName ? <p className="player-label">{eventName}</p> : null}
         <h1 id="start-title" className="start-screen-headline">
           Can you defuse the bomb?
         </h1>
@@ -35,7 +41,7 @@ export function StartScreen() {
       </section>
 
       <nav aria-label="Start" className="player-section start-screen-actions">
-        <Link to={PLAYER_PATHS.setup} className="player-button">
+        <Link to={buildEventPath(PLAYER_PATHS.setup, eventId)} className="player-button">
           Start playing
         </Link>
       </nav>

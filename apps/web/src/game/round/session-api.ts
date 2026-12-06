@@ -14,8 +14,22 @@ export interface SessionModuleView {
   readonly publicState: StateValue;
 }
 
+export interface SessionOfflineInfo {
+  readonly seed: string;
+  readonly strikePenaltyMs: number;
+}
+
+export interface SessionOfflineAction {
+  readonly actionId: string;
+  readonly moduleId: string;
+  readonly revision: number;
+  readonly atMs: number;
+  readonly payload: unknown;
+}
+
 export interface SessionView {
   readonly sessionId: string;
+  readonly eventId?: string | null;
   readonly nickname: string;
   readonly difficulty: Difficulty;
   readonly status: SessionViewStatus;
@@ -31,6 +45,7 @@ export interface SessionView {
   readonly endedAtMs: number | null;
   readonly scoreMs: number | null;
   readonly reason: string | null;
+  readonly offline?: SessionOfflineInfo;
 }
 
 export interface CreatedSession {
@@ -56,10 +71,11 @@ export class SessionApiError extends Error {
 }
 
 export interface SessionApi {
-  create(nickname: string): Promise<CreatedSession>;
+  create(nickname: string, eventId: string): Promise<CreatedSession>;
   start(sessionId: string, token: string): Promise<SessionView>;
   get(sessionId: string, token: string): Promise<SessionView>;
   sendAction(sessionId: string, token: string, action: ServerActionRequest): Promise<ActionResponse>;
+  sendOfflineActions(sessionId: string, token: string, actions: readonly SessionOfflineAction[]): Promise<SessionView>;
 }
 
 async function request<T>(fetchImpl: typeof fetch, path: string, init: RequestInit, token?: string): Promise<T> {
@@ -90,7 +106,8 @@ async function request<T>(fetchImpl: typeof fetch, path: string, init: RequestIn
 export function createSessionApi(fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)): SessionApi {
   const sessionPath = (sessionId: string) => `${SESSIONS_PATH}/${encodeURIComponent(sessionId)}`;
   return {
-    create: (nickname) => request<CreatedSession>(fetchImpl, SESSIONS_PATH, { method: 'POST', body: JSON.stringify({ nickname }) }),
+    create: (nickname, eventId) =>
+      request<CreatedSession>(fetchImpl, SESSIONS_PATH, { method: 'POST', body: JSON.stringify({ nickname, eventId }) }),
     async start(sessionId, token) {
       const body = await request<{ session: SessionView }>(fetchImpl, `${sessionPath(sessionId)}/start`, { method: 'POST', body: '{}' }, token);
       return body.session;
@@ -101,6 +118,12 @@ export function createSessionApi(fetchImpl: typeof fetch = globalThis.fetch.bind
     },
     sendAction: (sessionId, token, action) =>
       request<ActionResponse>(fetchImpl, `${sessionPath(sessionId)}/actions`, { method: 'POST', body: JSON.stringify(action) }, token),
+    async sendOfflineActions(sessionId, token, actions) {
+      const body = await request<{ session: SessionView }>(
+        fetchImpl, `${sessionPath(sessionId)}/offline-actions`, { method: 'POST', body: JSON.stringify({ actions }) }, token,
+      );
+      return body.session;
+    },
   };
 }
 

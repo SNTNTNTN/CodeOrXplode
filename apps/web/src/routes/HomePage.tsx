@@ -1,5 +1,9 @@
-import { StartScreen } from '../game/index.js';
+import { PlayerEventGate, StartScreen } from '../game/index.js';
 
 export function HomePage() {
-  return <StartScreen />;
+  return (
+    <PlayerEventGate>
+      {(event) => <StartScreen eventId={event.eventId} eventName={event.eventName} />}
+    </PlayerEventGate>
+  );
 }

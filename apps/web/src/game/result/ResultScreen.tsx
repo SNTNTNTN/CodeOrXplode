@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatScoreSeconds } from '../../leaderboard/leaderboard-ranking.js';
-import { PLAYER_PATHS } from '../player-paths.js';
+import { buildEventPath, PLAYER_PATHS } from '../player-paths.js';
 import { PlayerShell } from '../PlayerShell.js';
 import { clearActiveRounds, openRoundStorage } from '../round/round-storage.js';
 import {
@@ -21,6 +21,7 @@ type ResultLoadState =
 
 export interface ResultScreenProps {
   readonly sessionId: string;
+  readonly eventId?: string | null;
   readonly loadResult?: (sessionId: string) => Promise<RoundResultSummary>;
 }
 
@@ -63,6 +64,18 @@ function resetActiveRound() {
   void openRoundStorage().then((storage) => clearActiveRounds(storage));
 }
 
+function eventScopedPath(pathname: string, eventId: string | null): string {
+  return eventId ? buildEventPath(pathname, eventId) : pathname;
+}
+
+function PlayAgainLink({ eventId }: { readonly eventId: string | null }) {
+  return (
+    <Link to={eventScopedPath(PLAYER_PATHS.start, eventId)} className="player-button" onClick={resetActiveRound}>
+      Play again
+    </Link>
+  );
+}
+
 function DefusedResult({ result }: { readonly result: RoundResultSummary }) {
   return (
     <section className="player-section result-card" data-outcome="defused" aria-labelledby="result-title">
@@ -103,9 +116,7 @@ function ExplodedResult({ result }: { readonly result: RoundResultSummary }) {
         <LiveClock />
       </section>
       <nav aria-label="Result actions" className="player-section result-actions">
-        <Link to={PLAYER_PATHS.start} className="player-button" onClick={resetActiveRound}>
-          Play again
-        </Link>
+        <PlayAgainLink eventId={result.eventId} />
       </nav>
     </>
   );
@@ -123,8 +134,9 @@ function ResultMessage({ title, message, action }: { readonly title: string; rea
   );
 }
 
-export function ResultScreen({ sessionId, loadResult = fetchRoundResult }: ResultScreenProps) {
+export function ResultScreen({ sessionId, eventId: linkEventId = null, loadResult = fetchRoundResult }: ResultScreenProps) {
   const [state, setState] = useState<ResultLoadState>({ status: 'loading' });
+  const eventId = state.status === 'ready' ? (state.result.eventId ?? linkEventId) : linkEventId;
 
   const load = useCallback(() => {
     let cancelled = false;
@@ -148,12 +160,6 @@ export function ResultScreen({ sessionId, loadResult = fetchRoundResult }: Resul
 
   useEffect(() => load(), [load]);
 
-  const playAgain = (
-    <Link to={PLAYER_PATHS.start} className="player-button" onClick={resetActiveRound}>
-      Play again
-    </Link>
-  );
-
   return (
     <PlayerShell className="result-shell">
       {state.status === 'loading' ? (
@@ -163,7 +169,7 @@ export function ResultScreen({ sessionId, loadResult = fetchRoundResult }: Resul
         <ResultMessage
           title={state.notFound ? 'Result not found' : 'Result unavailable'}
           message={state.message}
-          action={state.notFound ? playAgain : (
+          action={state.notFound ? <PlayAgainLink eventId={eventId} /> : (
             <button type="button" className="player-button" onClick={load}>
               Retry
             </button>
@@ -177,7 +183,7 @@ export function ResultScreen({ sessionId, loadResult = fetchRoundResult }: Resul
           title="Round in progress"
           message="This round has not ended yet."
           action={(
-            <Link to={PLAYER_PATHS.game} className="player-button">
+            <Link to={eventScopedPath(PLAYER_PATHS.game, eventId)} className="player-button">
               Back to the round
             </Link>
           )}

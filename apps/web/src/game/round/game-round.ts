@@ -61,6 +61,7 @@ export interface RoundController {
   readonly pendingModuleIds: readonly string[];
   readonly attempts: Readonly<Record<string, ModuleAttempt>>;
   readonly offlineResult: OfflineResultExport | null;
+  readonly offlineCode?: string | null;
   readonly offlineSyncStatus?: OfflineResultSyncStatus;
   readonly offlineSyncError?: string | null;
   readonly retryOfflineSync?: () => void;
