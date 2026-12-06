@@ -1,0 +1,273 @@
+@keyframes gameStrikeShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes gameSolvedPulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes gameOverlayIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gameTimerWarning {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.game-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.game-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--jb-green);
+}
+
+.game-status[data-tone='warning'] .game-status-dot {
+  background: var(--jb-orange);
+}
+
+.game-status[data-tone='danger'] .game-status-dot {
+  background: var(--jb-red);
+}
+
+.game-status-primary {
+  color: var(--jb-text);
+}
+
+.game-hud {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 2.4dvh, 20px);
+}
+
+.game-hud-timer-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.game-hud-timer[data-low='true'] {
+  color: var(--jb-red);
+  animation: gameTimerWarning 1s steps(1) infinite;
+}
+
+.game-hud-stats {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  align-items: center;
+}
+
+.game-hud-stats-rule {
+  width: 1px;
+  height: 100%;
+  min-height: 36px;
+  background: var(--jb-rule);
+}
+
+.game-hud-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.game-hud-stat-value {
+  display: inline-block;
+  font-family: var(--jb-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.game-hud-strike {
+  color: var(--jb-border);
+}
+
+.game-hud-strike[data-hit='true'] {
+  color: var(--jb-red);
+}
+
+.game-hud-solved[data-complete='true'] {
+  color: var(--jb-green);
+}
+
+.game-hud-strikes[data-animate='true'] {
+  animation: gameStrikeShake 360ms ease-in-out;
+}
+
+.game-hud-solved[data-animate='true'] {
+  animation: gameSolvedPulse 480ms ease-out;
+}
+
+.game-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.game-tab {
+  min-height: 48px;
+  padding: 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--jb-text-label);
+  font-family: var(--jb-font-mono);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.game-tab[aria-pressed='true'] {
+  color: var(--jb-text);
+  border-bottom-color: var(--jb-orange);
+}
+
+.game-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.game-module {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: gameOverlayIn 220ms ease-out;
+}
+
+.game-module-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.game-module-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.game-module-solved {
+  font-family: var(--jb-font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--jb-green);
+  white-space: nowrap;
+}
+
+.game-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: gameOverlayIn 220ms ease-out;
+}
+
+.game-result-title {
+  margin: 0;
+  font-size: clamp(2rem, 10.5vw, 3rem);
+  font-weight: 900;
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  color: var(--jb-red);
+}
+
+.game-result[data-solved='true'] .game-result-title {
+  color: var(--jb-green);
+}
+
+.game-result-stats {
+  margin: 0;
+  font-family: var(--jb-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.game-result-note {
+  margin: 0;
+  color: var(--jb-text-subtle);
+}
+
+.game-result-note[data-tone='success'] {
+  color: var(--jb-green);
+  font-weight: 600;
+}
+
+.game-result-note[data-tone='warning'] {
+  color: var(--jb-orange);
+  font-weight: 600;
+}
+
+.game-result-note[data-tone='danger'] {
+  color: var(--jb-red);
+}
+
+.game-result .player-button {
+  margin-top: 4px;
+}
+
+.game-loading[data-error='true'] {
+  color: var(--jb-red);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-hud-strikes,
+  .game-hud-solved,
+  .game-hud-timer,
+  .game-module,
+  .game-result {
+    animation: none !important;
+  }
+}

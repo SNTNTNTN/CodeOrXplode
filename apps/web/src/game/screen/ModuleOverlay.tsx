@@ -1,5 +1,4 @@
 import type { StateValue } from '@codeorxplode/game-engine';
-import { ActionButton, THEME } from '@codeorxplode/ui';
 import { moduleRegistry, type ModuleAttempt } from '../../modules/registry.js';
 import { formatModuleLabel } from '../../scene/scene-layout.js';
 
@@ -26,14 +25,13 @@ export function ModuleOverlay({
 
   return (
     <section
-      className="cox-module-overlay"
+      className="game-module"
       aria-label={`${label} module`}
       hidden={hidden}
-      style={{ display: hidden ? 'none' : 'flex', flexDirection: 'column', gap: 12, padding: 12, borderRadius: 12, border: `1px solid ${THEME.border}`, background: THEME.surface }}
     >
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <h2 style={{ margin: 0, fontFamily: THEME.fontMono, fontSize: 18 }}>{label}</h2>
-        {solved ? <span style={{ color: THEME.success, fontFamily: THEME.fontMono }}>✓ Solved</span> : null}
+      <header className="game-module-head">
+        <h2 className="game-module-title">{label}</h2>
+        {solved ? <span className="game-module-solved">✓ Solved</span> : null}
       </header>
       {ModuleView && publicState !== undefined ? (
         <ModuleView
@@ -46,9 +44,9 @@ export function ModuleOverlay({
           active={active}
         />
       ) : (
-        <p role="alert" style={{ margin: 0 }}>This module is not available on this device.</p>
+        <p role="alert" className="game-result-note" data-tone="danger">This module is not available on this device.</p>
       )}
-      <ActionButton variant="secondary" fullWidth onClick={onBack}>Back to device</ActionButton>
+      <button type="button" className="player-button player-button-secondary" onClick={onBack}>Back to device</button>
     </section>
   );
 }

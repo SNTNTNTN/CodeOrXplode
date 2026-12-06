@@ -1,4 +1,4 @@
-import { THEME } from '@codeorxplode/ui';
+import { BRAND_TOKENS } from '../theme/brand-tokens.js';
 
 export function SerialPlate({ serial }: { readonly serial: string }) {
   return (
@@ -20,8 +20,8 @@ export function SerialPlate({ serial }: { readonly serial: string }) {
         width: '100%',
       }}
     >
-      <span style={{ fontFamily: THEME.fontSans, fontSize: 11, fontWeight: 700, letterSpacing: 3 }}>SERIAL NO.</span>
-      <span style={{ fontFamily: THEME.fontMono, fontSize: 'clamp(18px, 6vw, 28px)', fontWeight: 800, letterSpacing: 3 }}>{serial}</span>
+      <span style={{ fontFamily: BRAND_TOKENS.fontSans, fontSize: 11, fontWeight: 700, letterSpacing: 3 }}>SERIAL NO.</span>
+      <span style={{ fontFamily: BRAND_TOKENS.fontMono, fontSize: 'clamp(18px, 6vw, 28px)', fontWeight: 800, letterSpacing: 3 }}>{serial}</span>
     </div>
   );
 }

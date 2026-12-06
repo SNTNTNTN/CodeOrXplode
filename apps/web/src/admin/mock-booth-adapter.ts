@@ -228,13 +228,13 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     {
       summary: {
         eventId: initialEventId,
-        eventName: 'JetBrains BoothBait Demo',
+        eventName: 'CodeOrXplode',
         status: 'active',
         createdAtMs: INITIAL_BASE_TIME_MS,
       },
       settings: {
         eventId: initialEventId,
-        eventName: 'JetBrains BoothBait Demo',
+        eventName: 'CodeOrXplode',
         durationMs: 180_000,
         difficulty: 'normal',
         activeModuleTypes: ['function-shooter', 'product-pool', 'ide-inspection'],

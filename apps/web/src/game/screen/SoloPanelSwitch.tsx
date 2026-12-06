@@ -1,5 +1,3 @@
-import { ActionButton, THEME } from '@codeorxplode/ui';
-
 export type SoloPanel = 'device' | 'manual';
 
 const PANELS: readonly { readonly panel: SoloPanel; readonly label: string }[] = [
@@ -14,22 +12,19 @@ export interface SoloPanelSwitchProps {
 
 export function SoloPanelSwitch({ panel, onChange }: SoloPanelSwitchProps) {
   return (
-    <nav aria-label="Solo view" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-      {PANELS.map((option) => {
-        const selected = option.panel === panel;
-        return (
-          <ActionButton
-            key={option.panel}
-            variant={selected ? 'primary' : 'secondary'}
-            aria-pressed={selected}
-            aria-controls={`solo-panel-${option.panel}`}
-            onClick={() => onChange(option.panel)}
-            style={selected ? undefined : { color: THEME.textMuted }}
-          >
-            {option.label}
-          </ActionButton>
-        );
-      })}
+    <nav aria-label="Solo view" className="player-section game-tabs">
+      {PANELS.map((option) => (
+        <button
+          key={option.panel}
+          type="button"
+          className="game-tab"
+          aria-pressed={option.panel === panel}
+          aria-controls={`solo-panel-${option.panel}`}
+          onClick={() => onChange(option.panel)}
+        >
+          {option.label}
+        </button>
+      ))}
     </nav>
   );
 }

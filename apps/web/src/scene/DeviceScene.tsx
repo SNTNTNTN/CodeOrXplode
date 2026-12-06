@@ -1,4 +1,4 @@
-import { THEME } from '@codeorxplode/ui';
+import { BRAND_TOKENS } from '../theme/brand-tokens.js';
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import type { FaceDecals } from './FaceDecal.js';
 import { Device2DView } from './Device2DView.js';
@@ -90,15 +90,15 @@ export function DeviceScene({
       aria-disabled={disabled || undefined}
       data-scene-mode={mode}
       onKeyDown={handleKeyDown}
-      style={{ width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12, color: THEME.text }}
+      style={{ width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12, color: BRAND_TOKENS.text }}
     >
       {face === null ? (
-        <p role="status" style={{ margin: 0, color: THEME.textMuted }}>No modules are placed on this device.</p>
+        <p role="status" style={{ margin: 0, color: BRAND_TOKENS.textMuted }}>No modules are placed on this device.</p>
       ) : (
         <>
           {mode === '3d' ? <DeviceCss3DView {...rendererProps} /> : <Device2DView {...rendererProps} />}
           {mode === '2d' && renderMode === 'auto' ? (
-            <p style={{ margin: 0, color: THEME.textMuted, fontSize: 13, textAlign: 'center' }}>2D view: 3D graphics are not available on this device.</p>
+            <p style={{ margin: 0, color: BRAND_TOKENS.textMuted, fontSize: 13, textAlign: 'center' }}>2D view: 3D graphics are not available on this device.</p>
           ) : null}
           <FaceNavigationControls layout={layout} face={face} disabled={disabled} onSelectFace={handleSelectFace} />
         </>

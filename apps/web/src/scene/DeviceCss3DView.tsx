@@ -1,4 +1,4 @@
-import { THEME } from '@codeorxplode/ui';
+import { BRAND_TOKENS } from '../theme/brand-tokens.js';
 import type { CSSProperties } from 'react';
 import { DEVICE_FACES, FACE_LABELS, FACE_ORIENTATIONS, type DeviceFace } from './device-faces.js';
 import { FaceDecal } from './FaceDecal.js';
@@ -20,9 +20,9 @@ const faceBaseStyle: CSSProperties = {
   inset: 0,
   boxSizing: 'border-box',
   padding: 10,
-  borderRadius: 10,
-  border: `2px solid ${THEME.border}`,
-  background: THEME.surface,
+  borderRadius: 6,
+  border: `2px solid ${BRAND_TOKENS.border}`,
+  background: BRAND_TOKENS.surface,
   backfaceVisibility: 'hidden',
   WebkitBackfaceVisibility: 'hidden',
   pointerEvents: 'auto',
@@ -68,7 +68,7 @@ export function DeviceCss3DView({ layout, decals, face, orientation, transitioni
             const modules = layout.modulesByFace[candidate];
             if (candidate === face) {
               return (
-                <div key={candidate} data-device-face={candidate} style={{ ...faceBaseStyle, transform: placement, borderColor: THEME.accent }}>
+                <div key={candidate} data-device-face={candidate} style={{ ...faceBaseStyle, transform: placement, borderColor: BRAND_TOKENS.accent }}>
                   {decals[candidate] ? <FaceDecal face={candidate}>{decals[candidate]}</FaceDecal> : (
                     <FaceModuleGrid
                       face={candidate}
@@ -99,18 +99,17 @@ export function DeviceCss3DView({ layout, decals, face, orientation, transitioni
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 8,
-                    color: THEME.text,
-                    fontFamily: THEME.fontMono,
+                    color: BRAND_TOKENS.text,
+                    fontFamily: BRAND_TOKENS.fontMono,
                     cursor: 'pointer',
                   }}
                 >
-                  <span style={{ fontWeight: 700 }}>{FACE_LABELS[candidate]}</span>
                   {modules.length > 0 ? (
                     <>
                       <span style={{ display: 'flex', gap: 6 }}>
                         {modules.map((module) => <StatusLed key={module.instanceId} status={module.status} />)}
                       </span>
-                      <span style={{ color: THEME.textMuted, fontSize: 12 }}>{countSolved(modules)}/{modules.length}</span>
+                      <span style={{ color: BRAND_TOKENS.textMuted, fontSize: 12 }}>{countSolved(modules)}/{modules.length}</span>
                     </>
                   ) : <span style={{ display: 'flex', justifyContent: 'center', width: '100%', transform: 'scale(0.75)', pointerEvents: 'none' }}>{decals[candidate]}</span>}
                 </button>
@@ -121,7 +120,7 @@ export function DeviceCss3DView({ layout, decals, face, orientation, transitioni
                 key={candidate}
                 aria-hidden="true"
                 data-device-face={candidate}
-                style={{ ...faceBaseStyle, transform: placement, background: THEME.background }}
+                style={{ ...faceBaseStyle, transform: placement, background: BRAND_TOKENS.background }}
               />
             );
           })}

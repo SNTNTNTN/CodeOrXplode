@@ -1,5 +1,4 @@
-import { THEME } from '@codeorxplode/ui';
-import { FACE_LABELS } from './device-faces.js';
+import { BRAND_TOKENS } from '../theme/brand-tokens.js';
 import { FaceDecal } from './FaceDecal.js';
 import { FaceModuleGrid } from './FaceModuleGrid.js';
 import type { DeviceRendererProps } from './renderer-types.js';
@@ -22,16 +21,17 @@ export function Device2DView({ layout, decals, face, transitioning, disabled, on
         flexDirection: 'column',
         gap: 10,
         padding: 12,
-        borderRadius: 12,
-        border: `2px solid ${THEME.border}`,
-        background: THEME.surface,
+        borderRadius: 6,
+        border: `2px solid ${BRAND_TOKENS.border}`,
+        background: BRAND_TOKENS.surface,
         boxSizing: 'border-box',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', fontFamily: THEME.fontMono, fontSize: 14 }}>
-        <span style={{ fontWeight: 700 }}>{FACE_LABELS[face]} face</span>
-        {modules.length > 0 ? <span style={{ color: THEME.textMuted }}>{countSolved(modules)}/{modules.length} solved</span> : null}
-      </div>
+      {modules.length > 0 ? (
+        <span style={{ alignSelf: 'flex-end', fontFamily: BRAND_TOKENS.fontMono, fontSize: 14, color: BRAND_TOKENS.textMuted }}>
+          {countSolved(modules)}/{modules.length} solved
+        </span>
+      ) : null}
       <div style={{ aspectRatio: '1', width: '100%' }}>
         {decals[face] ? <FaceDecal face={face}>{decals[face]}</FaceDecal> : <FaceModuleGrid
           face={face}

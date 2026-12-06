@@ -1,4 +1,3 @@
-import { PlayerScreen } from '@codeorxplode/ui';
 import { useMemo, useState } from 'react';
 import { readSerial } from '../../../../../packages/game-engine/modules/ide-keypad/rules.js';
 import { readWhackTarget } from '../../../../../packages/game-engine/modules/whack-an-ide/rules.js';
@@ -11,11 +10,12 @@ import type { GameSoundPlayer } from '../round/game-sound.js';
 import { useGameRound } from '../round/useGameRound.js';
 import type { OfflinePreparation } from '../round/useRoundSource.js';
 import { ConnectionStatus } from './ConnectionStatus.js';
-import { GAME_SCREEN_CSS } from './game-screen-css.js';
-import { GameHud } from './GameHud.js';
+import { PlayerShell } from '../PlayerShell.js';
+import { GameHud, MuteButton } from './GameHud.js';
 import { ModuleOverlay } from './ModuleOverlay.js';
 import { RoundResult } from './RoundResult.js';
 import { SoloPanelSwitch, type SoloPanel } from './SoloPanelSwitch.js';
+import './game-screen.css';
 
 export interface GameScreenProps {
   readonly controller: RoundController;
@@ -79,10 +79,9 @@ export function GameScreen({
   };
 
   return (
-    <PlayerScreen>
-      <style>{GAME_SCREEN_CSS}</style>
+    <PlayerShell headerMeta={<MuteButton muted={muted} onToggleMuted={toggleMuted} />}>
       <ConnectionStatus mode={mode} connection={connection} pendingCount={pendingModuleIds.length} preparation={preparation} />
-      <GameHud view={view} muted={muted} onToggleMuted={toggleMuted} />
+      <GameHud view={view} />
       {finished ? (
         <RoundResult
           view={view}
@@ -96,10 +95,10 @@ export function GameScreen({
         />
       ) : null}
       <SoloPanelSwitch panel={panel} onChange={setPanel} />
-      <div id="solo-panel-manual" hidden={panel !== 'manual'}>
+      <div id="solo-panel-manual" className="player-section game-panel" hidden={panel !== 'manual'}>
         <ManualView book={manual} />
       </div>
-      <div id="solo-panel-device" hidden={panel !== 'device'}>
+      <div id="solo-panel-device" className="player-section game-panel" hidden={panel !== 'device'}>
         {finished ? null : placements
           .filter((placement) => mountedInstanceIds.includes(placement.instanceId))
           .map((placement) => (
@@ -130,6 +129,6 @@ export function GameScreen({
           />
         </div>
       </div>
-    </PlayerScreen>
+    </PlayerShell>
   );
 }
