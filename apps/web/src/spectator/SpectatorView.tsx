@@ -24,6 +24,7 @@ import {
   formatSpectatorTimerWithCentiseconds,
   isSnapshotStale,
 } from './spectator-clock';
+import { PLAYER_PATHS } from '../game/player-paths';
 import './spectator.css';
 
 const LEADERBOARD_LIMIT = 5;
@@ -498,7 +499,7 @@ export function SpectatorView({
       : 'LIVE';
 
   const activePlayerCount = effectiveSnapshot?.activeSessions.length ?? 0;
-  const joinPath = effectiveSnapshot?.joinPath ?? '/play';
+  const joinPath = effectiveSnapshot?.joinPath ?? PLAYER_PATHS.start;
 
   const remainingMs = featuredSession
     ? computeRemainingMs(featuredSession.deadlineAtMs, nowMs, serverOffsetMs)

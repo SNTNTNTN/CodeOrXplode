@@ -111,8 +111,7 @@ export function ProductPool({ publicState, playback, lastShot, disabled, onActio
           </span>
         </>
       } status={status}
-      stageAspectRatio={FRAME_WIDTH / FRAME_HEIGHT}
-      controls={<p style={{ margin: 0 }}>Pull back from JB, then release to shoot. Release near JB to cancel.</p>}>
+      stageAspectRatio={FRAME_WIDTH / FRAME_HEIGHT}>
       <canvas
         ref={canvas}
         role="img"

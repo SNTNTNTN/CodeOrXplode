@@ -1,10 +1,11 @@
-import { THEME } from '@codeorxplode/ui';
 import type { OfflineRoundSource, OnlineRoundSource, RoundSource } from '../round/round-bootstrap.js';
 import { clearActiveRounds } from '../round/round-storage.js';
 import { useOfflineRound } from '../round/useOfflineRound.js';
 import { useOnlineRound } from '../round/useOnlineRound.js';
 import { useOfflinePreparation } from '../round/useRoundSource.js';
+import { PlayerShell } from '../PlayerShell.js';
 import { GameScreen, type GameScreenProps } from './GameScreen.js';
+import './game-screen.css';
 
 type ScreenOptions = Omit<GameScreenProps, 'controller' | 'preparation' | 'onPlayAgain'>;
 
@@ -43,8 +44,10 @@ export function RoundGameScreen({ source, ...options }: ScreenOptions & { readon
 
 export function RoundLoading({ message }: { readonly message: string | null }) {
   return (
-    <p role={message ? 'alert' : 'status'} style={{ margin: 16, color: message ? THEME.danger : THEME.textMuted }}>
-      {message ?? 'Preparing the round…'}
-    </p>
+    <PlayerShell>
+      <p role={message ? 'alert' : 'status'} className="player-section player-label game-loading" data-error={message !== null}>
+        {message ?? 'Preparing the round…'}
+      </p>
+    </PlayerShell>
   );
 }

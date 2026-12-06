@@ -1,0 +1,59 @@
+.start-screen-hero {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6dvh, 12px);
+}
+
+.start-screen-headline {
+  margin: 0;
+  font-size: clamp(2rem, 10.5vw, 3rem);
+  font-weight: 900;
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.start-screen-subline {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--jb-text-subtle);
+}
+
+.start-screen-timer {
+  margin-top: clamp(4px, 1.2dvh, 12px);
+}
+
+.start-screen-steps {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-family: var(--jb-font-mono);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.start-screen-step {
+  display: grid;
+  grid-template-columns: 2.25em minmax(0, 1fr);
+  gap: 8px;
+}
+
+.start-screen-step-number {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--jb-orange);
+}
+
+.start-screen-actions {
+  padding-bottom: max(var(--player-section-gap), env(safe-area-inset-bottom));
+}
+
+@media (max-width: 599px) {
+  .start-screen-actions {
+    margin-top: auto;
+  }
+}

@@ -1,4 +1,3 @@
-import { THEME } from '@codeorxplode/ui';
 import { Link } from 'react-router';
 import {
   OfflineResultExportView,
@@ -34,31 +33,31 @@ function ResultRecording({
   resultError,
 }: Omit<RoundResultProps, 'onPlayAgain'>) {
   if (mode === 'practice') {
-    return <p style={{ margin: 0, color: THEME.textMuted }}>Practice round. This result is not recorded.</p>;
+    return <p className="game-result-note">Practice round. This result is not recorded.</p>;
   }
   if (mode === 'online') {
     return (
-      <p style={{ margin: 0, color: THEME.textMuted }}>
+      <p className="game-result-note">
         {view.awaitingConfirmation ? 'Waiting for the server to confirm the result…' : 'Result saved on the booth server.'}
       </p>
     );
   }
   if (resultError) {
-    return <p role="alert" style={{ margin: 0, color: THEME.danger }}>The offline result could not be saved: {resultError}</p>;
+    return <p role="alert" className="game-result-note" data-tone="danger">The offline result could not be saved: {resultError}</p>;
   }
   if (offlineSyncStatus === 'uploaded') {
     return (
-      <p style={{ margin: 0, color: THEME.success, fontWeight: 600 }}>
+      <p className="game-result-note" data-tone="success">
         Result uploaded — waiting for booth staff approval.
       </p>
     );
   }
   if (!offlineResult) {
-    return <p style={{ margin: 0, color: THEME.textMuted }}>Saving the offline result…</p>;
+    return <p className="game-result-note">Saving the offline result…</p>;
   }
   return (
     <>
-      <p className="cox-offline-pending" style={{ margin: 0, color: THEME.warning, fontWeight: 600 }}>
+      <p className="game-result-note cox-offline-pending" data-tone="warning">
         {offlineSyncStatus === 'syncing'
           ? 'Syncing offline result to the booth server…'
           : 'Waiting for connection to upload result automatically.'}
@@ -88,24 +87,14 @@ export function RoundResult({
 
   return (
     <section
-      className="cox-round-result"
+      className="player-section game-result"
       role="alert"
       aria-label="Round result"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-        padding: 16,
-        borderRadius: 12,
-        border: `1px solid ${solved ? THEME.success : THEME.danger}`,
-        background: THEME.surface,
-      }}
+      data-solved={solved}
     >
-      <h2 style={{ margin: 0, fontFamily: THEME.fontMono, color: solved ? THEME.success : THEME.danger }}>
-        {solved ? 'Device defused' : 'Device exploded'}
-      </h2>
-      {failureMessage ? <p style={{ margin: 0 }}>{failureMessage}</p> : null}
-      <p style={{ margin: 0, fontFamily: THEME.fontMono }}>
+      <h2 className="game-result-title">{solved ? 'Device defused' : 'Device exploded'}</h2>
+      {failureMessage ? <p className="game-result-note">{failureMessage}</p> : null}
+      <p className="game-result-stats">
         Solved {view.solvedCount}/{view.totalCount} · Strikes {view.strikes}
         {solved && view.scoreMs !== null ? ` · Score ${formatRemainingTime(view.scoreMs)}` : ''}
       </p>
@@ -118,7 +107,7 @@ export function RoundResult({
         onRetryOfflineSync={onRetryOfflineSync}
         resultError={resultError}
       />
-      <Link to={PLAYER_PATHS.setup} onClick={onPlayAgain} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontWeight: 600 }}>
+      <Link to={PLAYER_PATHS.setup} onClick={onPlayAgain} className="player-button">
         Play again
       </Link>
     </section>

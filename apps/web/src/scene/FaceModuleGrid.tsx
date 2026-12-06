@@ -1,13 +1,14 @@
-import { MIN_TOUCH_TARGET_PX, THEME } from '@codeorxplode/ui';
+import { MIN_TOUCH_TARGET_PX } from '@codeorxplode/ui';
+import { BRAND_TOKENS } from '../theme/brand-tokens.js';
 import { FACE_LABELS, type DeviceFace } from './device-faces.js';
 import type { ModuleStatus, SceneModule } from './scene-layout.js';
 
 export const STATUS_LABELS: Readonly<Record<ModuleStatus, string>> = { unsolved: 'Unsolved', solved: 'Solved', strike: 'Strike' };
 
 export const STATUS_COLORS: Readonly<Record<ModuleStatus, string>> = {
-  unsolved: THEME.warning,
-  solved: THEME.success,
-  strike: THEME.danger,
+  unsolved: BRAND_TOKENS.warning,
+  solved: BRAND_TOKENS.success,
+  strike: BRAND_TOKENS.danger,
 };
 
 export interface FaceModuleGridProps {
@@ -75,11 +76,11 @@ export function FaceModuleGrid({ face, modules, slotCount, columns, interactive,
             justifyContent: 'center',
             gap: 6,
             padding: 4,
-            borderRadius: 8,
-            border: `1px solid ${module.status === 'strike' ? THEME.danger : THEME.border}`,
-            background: THEME.surfaceRaised,
-            color: THEME.text,
-            fontFamily: THEME.fontSans,
+            borderRadius: 4,
+            border: `1px solid ${module.status === 'strike' ? BRAND_TOKENS.danger : BRAND_TOKENS.border}`,
+            background: BRAND_TOKENS.surfaceRaised,
+            color: BRAND_TOKENS.text,
+            fontFamily: BRAND_TOKENS.fontSans,
             fontSize: 12,
             lineHeight: 1.2,
             textAlign: 'center',
@@ -90,7 +91,7 @@ export function FaceModuleGrid({ face, modules, slotCount, columns, interactive,
         >
           <StatusLed status={module.status} />
           <span style={{ fontWeight: 700 }}>{module.label}</span>
-          <span style={{ color: THEME.textMuted, fontSize: 11 }}>{STATUS_LABELS[module.status]}</span>
+          <span style={{ color: BRAND_TOKENS.textMuted, fontSize: 11 }}>{STATUS_LABELS[module.status]}</span>
         </button>
       ))}
       {emptySlots.map((slot) => (
@@ -100,8 +101,8 @@ export function FaceModuleGrid({ face, modules, slotCount, columns, interactive,
           style={{
             gridRow: Math.floor(slot / columns) + 1,
             gridColumn: (slot % columns) + 1,
-            borderRadius: 8,
-            border: `1px dashed ${THEME.border}`,
+            borderRadius: 4,
+            border: `1px dashed ${BRAND_TOKENS.border}`,
             opacity: 0.5,
           }}
         />

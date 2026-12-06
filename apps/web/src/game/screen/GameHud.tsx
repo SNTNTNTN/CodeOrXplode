@@ -1,77 +1,79 @@
-import { ActionButton, THEME } from '@codeorxplode/ui';
+import { TimerText } from '../PlayerShell.js';
 import { formatRemainingTime, type GameRoundView } from '../round/game-round.js';
 
 export const LOW_TIME_MS = 30_000;
 
 export interface GameHudProps {
   readonly view: GameRoundView;
+}
+
+export interface MuteButtonProps {
   readonly muted: boolean;
   readonly onToggleMuted: () => void;
 }
 
+export function MuteButton({ muted, onToggleMuted }: MuteButtonProps) {
+  return (
+    <button
+      type="button"
+      className="player-icon-button"
+      aria-pressed={muted}
+      aria-label={muted ? 'Unmute sound' : 'Mute sound'}
+      onClick={onToggleMuted}
+    >
+      <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
+    </button>
+  );
+}
+
 function StrikeMarks({ strikes, maxStrikes }: { readonly strikes: number; readonly maxStrikes: number }) {
   return (
-    <span aria-hidden="true" style={{ letterSpacing: 2 }}>
+    <span aria-hidden="true">
       {Array.from({ length: maxStrikes }, (_, index) => (
-        <span key={index} style={{ color: index < strikes ? THEME.danger : THEME.textMuted }}>{index < strikes ? '✕' : '○'}</span>
+        <span key={index} className="game-hud-strike" data-hit={index < strikes}>{index < strikes ? '✕' : '○'}</span>
       ))}
     </span>
   );
 }
 
-export function GameHud({ view, muted, onToggleMuted }: GameHudProps) {
+export function GameHud({ view }: GameHudProps) {
   const lowTime = view.status === 'playing' && view.remainingMs <= LOW_TIME_MS;
-  const statStyle = { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 } as const;
-  const labelStyle = { fontSize: 12, color: THEME.textMuted, textTransform: 'uppercase', letterSpacing: 1 } as const;
+  const remaining = formatRemainingTime(view.remainingMs);
 
   return (
-    <header
-      aria-label="Round status"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr 1fr auto',
-        alignItems: 'center',
-        gap: 12,
-        padding: 12,
-        borderRadius: 12,
-        border: `1px solid ${THEME.border}`,
-        background: THEME.surface,
-        fontFamily: THEME.fontMono,
-      }}
-    >
-      <div style={statStyle}>
-        <span style={labelStyle}>Time</span>
-        <time className="cox-hud-timer" data-low={lowTime} aria-label="Time remaining" style={{ fontSize: 22, fontWeight: 700 }}>
-          {formatRemainingTime(view.remainingMs)}
+    <header aria-label="Round status" className="player-section game-hud">
+      <div className="game-hud-timer-block">
+        <span className="player-label">Time remaining</span>
+        <time className="player-timer game-hud-timer" data-low={lowTime} aria-label={`Time remaining ${remaining}`}>
+          <TimerText text={remaining} />
         </time>
       </div>
-      <div style={statStyle}>
-        <span style={labelStyle}>Strikes</span>
-        <span
-          key={`strikes-${view.strikes}`}
-          className="cox-hud-strikes"
-          data-animate={view.strikes > 0}
-          aria-label={`Strikes ${view.strikes} of ${view.maxStrikes}`}
-          style={{ fontSize: 18 }}
-        >
-          <StrikeMarks strikes={view.strikes} maxStrikes={view.maxStrikes} />
-        </span>
+      <div className="game-hud-stats">
+        <div className="game-hud-stat">
+          <span className="player-label">Strikes</span>
+          <span
+            key={`strikes-${view.strikes}`}
+            className="game-hud-stat-value game-hud-strikes"
+            data-animate={view.strikes > 0}
+            aria-label={`Strikes ${view.strikes} of ${view.maxStrikes}`}
+          >
+            <StrikeMarks strikes={view.strikes} maxStrikes={view.maxStrikes} />
+          </span>
+        </div>
+        <span className="game-hud-stats-rule" aria-hidden="true" />
+        <div className="game-hud-stat">
+          <span className="player-label">Solved</span>
+          <span
+            key={`solved-${view.solvedCount}`}
+            className="game-hud-stat-value game-hud-solved"
+            data-animate={view.solvedCount > 0}
+            data-complete={view.totalCount > 0 && view.solvedCount === view.totalCount}
+            aria-label={`Solved ${view.solvedCount} of ${view.totalCount}`}
+          >
+            {view.solvedCount}/{view.totalCount}
+          </span>
+        </div>
       </div>
-      <div style={statStyle}>
-        <span style={labelStyle}>Solved</span>
-        <span
-          key={`solved-${view.solvedCount}`}
-          className="cox-hud-solved"
-          data-animate={view.solvedCount > 0}
-          aria-label={`Solved ${view.solvedCount} of ${view.totalCount}`}
-          style={{ fontSize: 18 }}
-        >
-          {view.solvedCount}/{view.totalCount}
-        </span>
-      </div>
-      <ActionButton variant="ghost" aria-pressed={muted} aria-label={muted ? 'Unmute sound' : 'Mute sound'} onClick={onToggleMuted}>
-        <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
-      </ActionButton>
     </header>
   );
 }
