@@ -5,6 +5,7 @@ import { getHoldButtonManual } from '../modules/hold-button/manual.js';
 import { getIdeKeypadManual } from '../modules/ide-keypad/manual.js';
 import { getLetterLockManual } from '../modules/letter-lock/manual.js';
 import { getWhackAnIdeManual } from '../modules/whack-an-ide/manual.js';
+import { getWiresManual } from '../modules/wires/manual.js';
 import { getProductPoolManual } from '../modules/product-pool/manual.js';
 import { getTechQuestionsManual } from '../modules/tech-questions/manual.js';
 import type { Difficulty } from './layout.js';
@@ -41,6 +42,7 @@ const MODULE_MANUALS: ReadonlyMap<string, ManualSource> = new Map<string, Manual
   ['letter-lock', getLetterLockManual],
   ['product-pool', getProductPoolManual],
   ['whack-an-ide', getWhackAnIdeManual],
+  ['wires', getWiresManual],
   ['tech-questions', getTechQuestionsManual],
 ]);
 
