@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_MODULE_COUNT_BY_DIFFICULTY,
   DEFAULT_STRIKE_PENALTY_MS,
   defaultBoothAdapter,
   type BoothAdapter,
@@ -31,6 +32,22 @@ const ATTRACT_CYCLE_MS = 6000;
 const FEED_CYCLE_MS = 5000;
 const CAUTION_THRESHOLD_MS = 60_000;
 const CRITICAL_THRESHOLD_MS = 30_000;
+
+const TARGET_PACE_BY_DIFFICULTY: Record<DifficultyLevel, { readonly main: string; readonly centiseconds: string }> = {
+  easy: { main: '01:00', centiseconds: '.00' },
+  normal: { main: '01:30', centiseconds: '.00' },
+  hard: { main: '02:00', centiseconds: '.00' },
+};
+
+function resolvePreviewEmpty(): boolean {
+  if (import.meta.env.PROD || typeof window === 'undefined') {
+    return false;
+  }
+  const params = new URLSearchParams(window.location.search);
+  const emptyParam = params.get('empty')?.trim().toLowerCase();
+  const stateParam = params.get('state')?.trim().toLowerCase();
+  return emptyParam === '1' || emptyParam === 'true' || stateParam === 'empty';
+}
 
 interface StrikeFlashState {
   readonly strikeNumber: number;
@@ -97,10 +114,7 @@ function buildTickerItems(
   }
 
   if (items.length === 0) {
-    return [
-      'Scan the QR code to launch a solo defusal run on your phone',
-      'Clear every module before time runs out to win JetBrains Swag',
-    ];
+    return ['Scan the QR code to launch the first run'];
   }
 
   return items;
@@ -306,7 +320,30 @@ export function SpectatorView({
     };
   }, [adapter, difficulty, initialEntries, loadLeaderboard, loadStats]);
 
-  const featuredSession = snapshot?.featuredSession ?? snapshot?.activeSessions[0] ?? null;
+  const previewEmpty = useMemo(
+    () => !import.meta.env.PROD && adapter.isMock && resolvePreviewEmpty(),
+    [adapter.isMock],
+  );
+  const effectiveSnapshot = useMemo<SpectatorSnapshot | null>(() => {
+    if (import.meta.env.PROD || !previewEmpty) {
+      return snapshot;
+    }
+    if (!snapshot) {
+      return null;
+    }
+    return {
+      ...snapshot,
+      activeSessions: [],
+      featuredSession: null,
+      recentModuleEvents: [],
+      topRecord: null,
+    };
+  }, [previewEmpty, snapshot]);
+  const effectiveEntries = !import.meta.env.PROD && previewEmpty ? [] : entries;
+  const effectiveStats = !import.meta.env.PROD && previewEmpty ? null : stats;
+
+  const featuredSession =
+    effectiveSnapshot?.featuredSession ?? effectiveSnapshot?.activeSessions[0] ?? null;
   const isPlaying = featuredSession?.status === 'playing';
 
   useEffect(() => {
@@ -326,7 +363,7 @@ export function SpectatorView({
       strikes: featuredSession.strikes,
     };
 
-    const latestEvent = snapshot?.recentModuleEvents[0];
+    const latestEvent = effectiveSnapshot?.recentModuleEvents[0];
     const newMissEvent =
       latestEvent?.outcome === 'miss' &&
       lastMissEventIdRef.current !== null &&
@@ -343,7 +380,7 @@ export function SpectatorView({
         key: strikeKeyRef.current,
       });
     }
-  }, [featuredSession, snapshot?.recentModuleEvents]);
+  }, [featuredSession, effectiveSnapshot?.recentModuleEvents]);
 
   useEffect(() => {
     if (!strikeFlash) {
@@ -433,8 +470,8 @@ export function SpectatorView({
   }, []);
 
   const isStale =
-    snapshot !== null &&
-    (snapshot.connectionState !== 'live' ||
+    effectiveSnapshot !== null &&
+    (effectiveSnapshot.connectionState !== 'live' ||
       (!adapter.isMock &&
         lastReceivedAtMs !== null &&
         isSnapshotStale(lastReceivedAtMs, nowMs, DEFAULT_STALE_THRESHOLD_MS)));
@@ -442,18 +479,20 @@ export function SpectatorView({
   const statusLabel = errorMessage
     ? 'OFFLINE'
     : isStale
-      ? snapshot?.connectionState === 'offline'
+      ? effectiveSnapshot?.connectionState === 'offline'
         ? 'OFFLINE'
         : 'STALE'
       : 'LIVE';
 
-  const activePlayerCount = snapshot?.activeSessions.length ?? 0;
-  const joinPath = snapshot?.joinPath ?? '/play';
+  const activePlayerCount = effectiveSnapshot?.activeSessions.length ?? 0;
+  const joinPath = effectiveSnapshot?.joinPath ?? '/play';
 
   const remainingMs = featuredSession
     ? computeRemainingMs(featuredSession.deadlineAtMs, nowMs, serverOffsetMs)
     : 0;
 
+  const targetPace = TARGET_PACE_BY_DIFFICULTY[difficulty];
+  const targetModuleCount = DEFAULT_MODULE_COUNT_BY_DIFFICULTY[difficulty];
   const bombMode = deriveBombMode(featuredSession, remainingMs, strikeFlash !== null);
   const liveTimerParts = formatSpectatorTimerWithCentiseconds(remainingMs);
   const cubeTimerText = isPlaying
@@ -462,20 +501,42 @@ export function SpectatorView({
       ? 'SAFE'
       : featuredSession?.status === 'failed'
         ? '00:00'
-        : snapshot?.topRecord
-          ? formatSpectatorTimer(snapshot.topRecord.scoreMs)
-          : '01:30';
+        : effectiveSnapshot?.topRecord
+          ? formatSpectatorTimer(effectiveSnapshot.topRecord.scoreMs)
+          : targetPace.main;
 
   const topRecord =
-    snapshot?.topRecord ?? entries.find((entry) => entry.outcome === 'solved') ?? null;
-  const attractSlides = useMemo(() => buildAttractSlides(topRecord, stats), [topRecord, stats]);
+    effectiveSnapshot?.topRecord ??
+    effectiveEntries.find((entry) => entry.outcome === 'solved') ??
+    null;
+  const hasAnyCompletedRuns =
+    (effectiveStats !== null && effectiveStats.totalRounds > 0) ||
+    topRecord !== null ||
+    effectiveEntries.length > 0;
+  const isPreFirstRun =
+    !isPlaying &&
+    featuredSession?.status !== 'solved' &&
+    featuredSession?.status !== 'failed' &&
+    activePlayerCount === 0 &&
+    !hasAnyCompletedRuns;
+  const attractSlides = useMemo(
+    () => buildAttractSlides(topRecord, effectiveStats),
+    [topRecord, effectiveStats],
+  );
   const activeAttractSlide = attractSlides[attractIndex % attractSlides.length]!;
-  const tickerItems = useMemo(() => buildTickerItems(snapshot, entries), [snapshot, entries]);
+  const tickerItems = useMemo(
+    () => buildTickerItems(effectiveSnapshot, effectiveEntries),
+    [effectiveSnapshot, effectiveEntries],
+  );
   const activeFeedItem = tickerItems[feedIndex % tickerItems.length]!;
-  const latestModuleEvent = snapshot?.recentModuleEvents[0] ?? null;
+  const latestModuleEvent = effectiveSnapshot?.recentModuleEvents[0] ?? null;
   const defusalRatePercent =
-    stats && stats.totalRounds > 0 ? Math.round(stats.successRate * 100) : null;
-  const visibleEntries = entries.slice(0, LEADERBOARD_LIMIT);
+    effectiveStats &&
+    effectiveStats.totalRounds > 0 &&
+    Number.isFinite(effectiveStats.successRate)
+      ? Math.round(effectiveStats.successRate * 100)
+      : null;
+  const visibleEntries = effectiveEntries.slice(0, LEADERBOARD_LIMIT);
 
   return (
     <div
@@ -500,17 +561,19 @@ export function SpectatorView({
             }`}
           >
             <span className="spectator-live-dot" aria-hidden="true" />
-            {statusLabel}
+            <span>{statusLabel}</span>
           </span>
           <span className="spectator-rule-v" aria-hidden="true" />
           <span className="spectator-top-stat">
-            <strong>{activePlayerCount}</strong> <span>Playing Now</span>
+            <strong>{activePlayerCount}</strong>
+            <span className="spectator-top-stat-label">PLAYING NOW</span>
           </span>
           {defusalRatePercent !== null ? (
             <>
               <span className="spectator-rule-v" aria-hidden="true" />
               <span className="spectator-top-stat">
-                <strong>{defusalRatePercent}%</strong> <span>Defusal Rate</span>
+                <strong>{defusalRatePercent}%</strong>
+                <span className="spectator-top-stat-label">DEFUSAL RATE</span>
               </span>
             </>
           ) : null}
@@ -521,7 +584,7 @@ export function SpectatorView({
         <div className="spectator-alert-banner" role="alert">
           Disconnected — {errorMessage}
         </div>
-      ) : isStale && snapshot ? (
+      ) : isStale && effectiveSnapshot ? (
         <div className="spectator-alert-banner" role="status">
           Display is {statusLabel} — showing last known standings
         </div>
@@ -647,6 +710,43 @@ export function SpectatorView({
                     {featuredSession.totalModules} modules.
                   </p>
                 </div>
+              ) : isPreFirstRun ? (
+                <>
+                  <div className="spectator-clock-block">
+                    <span className="spectator-clock-kicker">
+                      TARGET PACE · {difficulty.toUpperCase()}
+                    </span>
+                    <div className="spectator-clock-digits" aria-live="off">
+                      <span className="spectator-clock-main">{targetPace.main}</span>
+                      <span className="spectator-clock-centi">{targetPace.centiseconds}</span>
+                    </div>
+                  </div>
+
+                  <div className="spectator-session-details">
+                    <div className="spectator-session-row">
+                      <span className="spectator-session-player spectator-pre-run-title">
+                        BE THE FIRST TO DEFUSE
+                      </span>
+                    </div>
+
+                    <div
+                      className="spectator-progress-bar"
+                      style={{
+                        gridTemplateColumns: `repeat(${targetModuleCount}, 1fr)`,
+                      }}
+                    >
+                      {Array.from({ length: targetModuleCount }, (_, index) => (
+                        <span key={index} className="spectator-progress-segment" />
+                      ))}
+                    </div>
+
+                    <div className="spectator-strike-line">
+                      <span className="spectator-rules-hint">
+                        {targetModuleCount} MODULES · 3 STRIKES MAX
+                      </span>
+                    </div>
+                  </div>
+                </>
               ) : (
                 <div key={attractIndex} className="spectator-attract-block">
                   <span className="spectator-clock-kicker">{activeAttractSlide.label}</span>
@@ -671,6 +771,7 @@ export function SpectatorView({
                 timerText={cubeTimerText}
                 activeCount={activePlayerCount}
                 shakeKey={strikeFlash?.key ?? 0}
+                latestShot={latestModuleEvent?.publicShot}
               />
             </div>
           </div>
@@ -696,12 +797,32 @@ export function SpectatorView({
               </div>
             </div>
 
-            {loadingBoard ? (
-              <p className="spectator-empty">Loading standings...</p>
-            ) : visibleEntries.length === 0 ? (
-              <p className="spectator-empty">
-                No completed {difficulty} runs yet. Scan below to claim #1.
-              </p>
+            {visibleEntries.length === 0 ? (
+              <ol
+                className="spectator-rank-list"
+                aria-label={loadingBoard ? 'Loading standings' : 'Leaderboard slots'}
+              >
+                {Array.from({ length: LEADERBOARD_LIMIT }, (_, index) => {
+                  const slotNumber = index + 1;
+                  const isFirstSlot = slotNumber === 1;
+                  return (
+                    <li
+                      key={`slot-${slotNumber}`}
+                      className={`spectator-rank-row spectator-rank-placeholder ${
+                        isFirstSlot ? 'spectator-rank-placeholder-first' : ''
+                      }`}
+                    >
+                      <span className="spectator-rank-num">{formatRankNumber(slotNumber)}</span>
+                      <div className="spectator-rank-identity">
+                        <span className="spectator-rank-name">
+                          {isFirstSlot ? 'OPEN — CLAIM #1' : '—'}
+                        </span>
+                      </div>
+                      <span className="spectator-rank-time">—</span>
+                    </li>
+                  );
+                })}
+              </ol>
             ) : (
               <ol className="spectator-rank-list">
                 {visibleEntries.map((entry) => (
@@ -751,8 +872,8 @@ export function SpectatorView({
 
         <div className="spectator-record-anchor">
           <span className="spectator-record-anchor-label">RECORD</span>
-          <strong className="spectator-record-anchor-time">
-            {topRecord ? formatScoreSeconds(topRecord.scoreMs) : '—'}
+          <strong className={`spectator-record-anchor-time ${!topRecord ? 'is-open' : ''}`}>
+            {topRecord ? formatScoreSeconds(topRecord.scoreMs) : 'OPEN'}
           </strong>
           {topRecord ? (
             <span className="spectator-record-anchor-holder">{topRecord.playerName}</span>

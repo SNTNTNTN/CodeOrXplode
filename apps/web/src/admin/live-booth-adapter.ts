@@ -217,6 +217,10 @@ function eventQuerySuffix(eventId: string | null): string {
 }
 
 export function resolveBoothMode(): BoothMode {
+  if (import.meta.env.PROD) {
+    return 'live';
+  }
+
   if (typeof window !== 'undefined') {
     const param = new URLSearchParams(window.location.search).get('booth');
     if (param === 'live' || param === 'mock') {
@@ -229,7 +233,7 @@ export function resolveBoothMode(): BoothMode {
     return envMode;
   }
 
-  return import.meta.env?.PROD ? 'live' : 'mock';
+  return 'mock';
 }
 
 export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): BoothAdapter {
@@ -830,6 +834,9 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
 }
 
 export function resolveDefaultBoothAdapter(): BoothAdapter {
+  if (import.meta.env.PROD) {
+    return createLiveBoothAdapter();
+  }
   return resolveBoothMode() === 'live' ? createLiveBoothAdapter() : createMockBoothAdapter();
 }
 

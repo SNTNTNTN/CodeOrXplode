@@ -45,7 +45,7 @@ export function AdminLogin({ isMock, mockPasswordHint, onLogin }: AdminLoginProp
           <span className="booth-divider" aria-hidden="true" />
           <span className="booth-event-meta">Booth Operator Console</span>
         </div>
-        {isMock ? (
+        {!import.meta.env.PROD && isMock ? (
           <span className="booth-mock-banner">DEV MOCK DATA</span>
         ) : (
           <span className="booth-live-banner">LIVE API</span>
@@ -59,7 +59,7 @@ export function AdminLogin({ isMock, mockPasswordHint, onLogin }: AdminLoginProp
             Sign in with the booth operator password to manage events, rounds, and rewards.
           </p>
 
-          {isMock && mockPasswordHint ? (
+          {!import.meta.env.PROD && isMock && mockPasswordHint ? (
             <p className="booth-hint">
               Dev mock password: <code>{mockPasswordHint}</code>
             </p>
