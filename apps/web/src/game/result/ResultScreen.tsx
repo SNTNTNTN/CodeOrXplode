@@ -76,22 +76,39 @@ function PlayAgainLink({ eventId }: { readonly eventId: string | null }) {
   );
 }
 
+function ResultEmblem({ outcome }: { readonly outcome: 'defused' | 'exploded' }) {
+  return (
+    <span className="result-emblem" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="3.5"
+        strokeLinecap="round" strokeLinejoin="round">
+        {outcome === 'defused' ? (
+          <path d="M12 25l8 8 16-18" />
+        ) : (
+          <path d="M24 5l4.5 10.5L39 10l-4.5 11L45 24l-10.5 4.5L39 39l-10.5-4.5L24 45l-4.5-10.5L9 39l4.5-10.5L3 24l10.5-4.5L9 9l10.5 5.5Z" />
+        )}
+      </svg>
+    </span>
+  );
+}
+
 function DefusedResult({ result }: { readonly result: RoundResultSummary }) {
   return (
     <section className="player-section result-card" data-outcome="defused" aria-labelledby="result-title">
+      <ResultEmblem outcome="defused" />
       <h1 id="result-title" className="result-status">Device defused</h1>
       <PlayerName nickname={result.nickname} />
       {result.scoreMs !== null ? (
-        <div className="result-score-block">
+        <div className="result-panel">
+          <p className="player-label">Your score</p>
           <p className="result-score">{formatScoreSeconds(result.scoreMs)}</p>
-          <p className="player-label result-breakdown-label">
-            Time + strikes × {formatPenaltySeconds(result.strikePenaltyMs)} s
-          </p>
           {result.timeMs !== null ? (
             <p className="result-breakdown">
               {formatScoreSeconds(result.timeMs)} + {formatStrikeCount(result.strikes)}
             </p>
           ) : null}
+          <p className="player-label result-breakdown-label">
+            Time + strikes × {formatPenaltySeconds(result.strikePenaltyMs)} s
+          </p>
         </div>
       ) : null}
       {result.attempt !== null && result.attempt > 1 ? (
@@ -107,16 +124,21 @@ function DefusedResult({ result }: { readonly result: RoundResultSummary }) {
 }
 
 function ExplodedResult({ result }: { readonly result: RoundResultSummary }) {
+  const clearedPercent = result.totalCount > 0 ? Math.round((result.solvedCount / result.totalCount) * 100) : 0;
   return (
     <>
       <section className="player-section result-card" data-outcome="exploded" aria-labelledby="result-title">
+        <ResultEmblem outcome="exploded" />
         <h1 id="result-title" className="result-status">Device exploded</h1>
         <PlayerName nickname={result.nickname} />
-        <div className="result-modules">
+        <div className="result-panel">
           <p className="player-label">Modules cleared</p>
           <p className="result-modules-count">
             {result.solvedCount} / {result.totalCount}
           </p>
+          <span className="result-progress" aria-hidden="true">
+            <span className="result-progress-fill" style={{ width: `${clearedPercent}%` }} />
+          </span>
         </div>
         <p className="result-message">Try again!</p>
         <LiveClock />
