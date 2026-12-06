@@ -176,8 +176,13 @@ function start(): void {
     if (server.backups) console.log(`backups: ${process.env.BACKUP_DIR ?? DEFAULT_BACKUP_DIR}`);
     if (!process.env.ADMIN_PASSWORD) console.warn('ADMIN_PASSWORD is not set; admin login is disabled');
     console.log(`server listening on ${protocol}://localhost:${port}`);
-    for (const address of listLanAddresses()) {
+    const lanAddresses = listLanAddresses();
+    for (const address of lanAddresses) {
       console.log(`  on your network: ${protocol}://${address}:${port}`);
+      console.log(`  admin: ${protocol}://${address}:${port}/admin`);
+    }
+    if (lanAddresses.length === 0) {
+      console.log(`  admin: ${protocol}://localhost:${port}/admin`);
     }
   });
 
