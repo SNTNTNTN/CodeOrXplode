@@ -104,7 +104,7 @@ export function HoldButton({ publicState, remainingMs, onAction, outcome, disabl
             onContextMenu={(event) => event.preventDefault()}
             style={{
               width: 'min(56vw, 200px)', aspectRatio: '1', borderRadius: '50%', padding: 12,
-              display: 'grid', placeItems: 'center', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none',
+              display: 'grid', placeItems: 'center', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
               background: `radial-gradient(circle at 35% 30%, #ff8a80, ${BUTTON_COLOR} 55%, #8e0000)`,
               border: '6px solid #2b2b2b',
               boxShadow: holding ? 'inset 0 6px 14px rgba(0, 0, 0, 0.55)' : '0 8px 0 #1a1a1a, 0 10px 18px rgba(0, 0, 0, 0.5)',

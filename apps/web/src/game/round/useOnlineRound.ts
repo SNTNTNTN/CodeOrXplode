@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createId } from './create-id.js';
 import type { ModuleAttempt } from '../../modules/registry.js';
 import { reconcilePendingActions, type OfflineStorage, type PendingAction } from '../../offline/index.js';
 import { fromSessionView, type RoundController } from './game-round.js';
@@ -39,7 +40,7 @@ export function useOnlineRound({
   receivedAt: initialReceivedAt,
   initialPending,
   clock = Date.now,
-  createActionId = () => globalThis.crypto.randomUUID(),
+  createActionId = createId,
 }: OnlineRoundOptions): RoundController {
   const [remote, setRemote] = useState({ session: initialSession, receivedAt: initialReceivedAt });
   const [pending, setPending] = useState<readonly PendingAction[]>(initialPending);

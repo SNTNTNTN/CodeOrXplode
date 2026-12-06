@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createId } from './create-id.js';
 import { moduleRegistry, type ModuleAttempt } from '../../modules/registry.js';
 import {
   applyOfflineMove,
@@ -59,7 +60,7 @@ export function useOfflineRound({
   result: initialResult,
   synced = false,
   clock = Date.now,
-  createActionId = () => globalThis.crypto.randomUUID(),
+  createActionId = createId,
   fetchImpl = globalThis.fetch,
 }: OfflineRoundOptions): RoundController {
   const [record, setRecord] = useState(initialRecord);
