@@ -203,6 +203,15 @@ export function detectFinishCue(previous: GameRoundStatus, next: GameRoundStatus
   return next === 'failed' ? 'exploded' : null;
 }
 
+export const URGENT_TICK_MS = 10_000;
+
+export function detectTickCue(remainingMs: number): GameSoundCue {
+  if (remainingMs <= URGENT_TICK_MS) {
+    return 'urgentTick';
+  }
+  return Math.round(remainingMs / 1000) % 2 === 0 ? 'tick' : 'tock';
+}
+
 export function toModuleOutcome(previous: RoundModel, next: RoundModel, accepted: boolean): ModuleAttempt['outcome'] {
   if (!accepted) {
     return 'rejected';
