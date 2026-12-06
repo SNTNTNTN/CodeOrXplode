@@ -15,6 +15,7 @@ import {
   type BackupSchedule,
 } from './database/backup.js';
 import { checkDatabase, DEFAULT_DB_PATH, openDatabase, runMigrations, type Db } from './database/index.js';
+import { loadEnvFiles } from './env.js';
 import { createEventService, type EventService } from './events/index.js';
 import { createLeaderboardService, type LeaderboardService } from './leaderboard/index.js';
 import { listLanAddresses } from './network.js';
@@ -30,6 +31,7 @@ import {
 import { registerSocketHandlers } from './sockets/index.js';
 
 export const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
+const REPO_ROOT_ENV_PATH = fileURLToPath(new URL('../../../.env', import.meta.url));
 
 export interface TlsFiles {
   certPath: string;
@@ -152,6 +154,7 @@ function readBackupFromEnv(env: NodeJS.ProcessEnv): BackupOptions {
 }
 
 function start(): void {
+  loadEnvFiles([path.resolve(process.cwd(), '.env'), REPO_ROOT_ENV_PATH]);
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? '0.0.0.0';
   const tls = readTlsFromEnv(process.env);
