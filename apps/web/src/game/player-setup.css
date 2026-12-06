@@ -1,0 +1,93 @@
+.player-setup-hero {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6dvh, 12px);
+}
+
+.player-setup-headline {
+  margin: 0;
+  font-size: clamp(2rem, 10.5vw, 3rem);
+  font-weight: 900;
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+
+.player-setup-subline {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--jb-text-subtle);
+}
+
+.player-setup-form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.player-setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.player-setup-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 1px solid var(--jb-border);
+  border-radius: 4px;
+  background: var(--jb-black);
+  color: var(--jb-text);
+  font-family: var(--jb-font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  caret-color: var(--jb-orange);
+}
+
+.player-setup-input::placeholder {
+  color: var(--jb-text-label);
+}
+
+.player-setup-input:focus {
+  outline: none;
+  border-color: var(--jb-orange);
+}
+
+.player-setup-input[aria-invalid='true'] {
+  border-color: var(--jb-red);
+}
+
+.player-setup-input-code {
+  font-family: var(--jb-font-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.player-setup-hint {
+  font-size: 0.85rem;
+  color: var(--jb-text-subtle);
+}
+
+.player-setup-error {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--jb-red);
+}
+
+.player-setup-actions {
+  display: grid;
+  gap: 12px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (max-width: 599px) {
+  .player-setup-actions {
+    margin-top: auto;
+  }
+}

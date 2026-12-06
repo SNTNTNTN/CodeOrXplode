@@ -53,9 +53,7 @@ body:has(.player-shell) {
   outline-offset: 3px;
 }
 
-.player-shell button,
-.player-shell input,
-.player-shell select {
+:where(.player-shell) :where(button, input, select) {
   font: inherit;
 }
 
@@ -64,7 +62,7 @@ body:has(.player-shell) {
   opacity: 0.55;
 }
 
-.player-shell a {
+:where(.player-shell) a {
   color: var(--jb-orange);
 }
 

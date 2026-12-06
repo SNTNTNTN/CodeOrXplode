@@ -1,33 +1,50 @@
-import { ActionButton, ChoiceGroup, PlayerScreen, TextField, THEME, type ChoiceOption } from '@codeorxplode/ui';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { syncPendingOfflineResults } from '../offline/index.js';
 import { MockAdapterNotice } from './MockAdapterNotice.js';
 import { JOIN_CODE_LENGTH, NICKNAME_MAX_LENGTH } from './player-input.js';
 import { PLAYER_PATHS } from './player-paths.js';
+import { PlayerShell } from './PlayerShell.js';
 import {
   createSetupForm,
   getSubmitLabel,
   isJoiningSession,
   submitSetupRequest,
   validateSetupForm,
-  type DuoAction,
   type SetupErrors,
   type SetupForm,
 } from './player-setup.js';
 import { openRoundStorage } from './round/round-storage.js';
 import { useSessionAdapter } from './session/SessionAdapterProvider.js';
-import { SessionAdapterError, type PlayerMode } from './session/session-types.js';
+import { SessionAdapterError } from './session/session-types.js';
+import './player-setup.css';
 
-const MODE_OPTIONS: readonly ChoiceOption<PlayerMode>[] = [
-  { value: 'solo', label: 'Solo', description: 'One phone: device and manual.' },
-  { value: 'duo', label: 'Duo', description: 'Defuser and Expert on two phones.' },
-];
+interface SetupFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
+  readonly label: string;
+  readonly hint: string;
+  readonly error?: string;
+}
 
-const DUO_ACTION_OPTIONS: readonly ChoiceOption<DuoAction>[] = [
-  { value: 'create', label: 'Create session', description: 'You are the Defuser.' },
-  { value: 'join', label: 'Join with code', description: 'You are the Expert.' },
-];
+function SetupField({ label, hint, error, className, ...rest }: SetupFieldProps) {
+  const inputId = useId();
+  const hintId = `${inputId}-hint`;
+  const errorId = `${inputId}-error`;
+
+  return (
+    <div className="player-setup-field">
+      <label htmlFor={inputId} className="player-label">{label}</label>
+      <input
+        id={inputId}
+        className={className ? `player-setup-input ${className}` : 'player-setup-input'}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${hintId} ${errorId}` : hintId}
+        {...rest}
+      />
+      <span id={hintId} className="player-setup-hint">{hint}</span>
+      {error ? <span id={errorId} role="alert" className="player-setup-error">{error}</span> : null}
+    </div>
+  );
+}
 
 export interface PlayerSetupScreenProps {
   readonly initialJoinCode?: string;
@@ -80,50 +97,52 @@ export function PlayerSetupScreen({ initialJoinCode }: PlayerSetupScreenProps) {
   };
 
   return (
-    <PlayerScreen title="New round" subtitle="Tell the device who is defusing it.">
-      <MockAdapterNotice adapter={adapter} />
-      <form noValidate onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <TextField
+    <PlayerShell>
+      <section className="player-section player-setup-hero" aria-labelledby="setup-title">
+        <h1 id="setup-title" className="player-setup-headline">New round</h1>
+        <p className="player-setup-subline">Tell the device who is defusing it.</p>
+        <MockAdapterNotice adapter={adapter} />
+      </section>
+      <form noValidate onSubmit={handleSubmit} className="player-section player-setup-form">
+        <SetupField
           label="Nickname or team name"
           name="nickname"
           autoComplete="nickname"
           autoCapitalize="words"
-          enterKeyHint="next"
+          enterKeyHint={isJoiningSession(form) ? 'next' : 'go'}
           maxLength={NICKNAME_MAX_LENGTH * 2}
           value={form.nickname}
           error={errors.nickname}
           hint={`2–${NICKNAME_MAX_LENGTH} characters, shown on the leaderboard.`}
           onChange={(event) => updateForm({ nickname: event.target.value })}
         />
-        <ChoiceGroup legend="Mode" options={MODE_OPTIONS} value={form.mode} onChange={(mode) => updateForm({ mode })} />
-        {form.mode === 'duo' ? (
-          <ChoiceGroup legend="Duo session" options={DUO_ACTION_OPTIONS} value={form.duoAction} onChange={(duoAction) => updateForm({ duoAction })} />
-        ) : null}
         {isJoiningSession(form) ? (
-          <TextField
+          <SetupField
             label="Join code"
             name="joinCode"
-            monospace
+            className="player-setup-input-code"
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
             inputMode="text"
+            enterKeyHint="go"
             maxLength={JOIN_CODE_LENGTH + 4}
             value={form.joinCode}
             error={errors.joinCode}
             hint="Shown on the Defuser’s phone."
-            style={{ letterSpacing: '0.2em', textTransform: 'uppercase' }}
             onChange={(event) => updateForm({ joinCode: event.target.value })}
           />
         ) : null}
-        {submitError ? <p role="alert" style={{ margin: 0, color: THEME.danger }}>{submitError}</p> : null}
-        <ActionButton type="submit" fullWidth disabled={submitting}>
-          {submitting ? 'Connecting…' : getSubmitLabel(form)}
-        </ActionButton>
+        {submitError ? <p role="alert" className="player-setup-error">{submitError}</p> : null}
+        <div className="player-setup-actions">
+          <button type="submit" className="player-button" disabled={submitting}>
+            {submitting ? 'Connecting…' : getSubmitLabel(form)}
+          </button>
+          <Link to={PLAYER_PATHS.start} className="player-button player-button-secondary">
+            Back
+          </Link>
+        </div>
       </form>
-      <Link to={PLAYER_PATHS.start} style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', minHeight: 44, minWidth: 44 }}>
-        Back
-      </Link>
-    </PlayerScreen>
+    </PlayerShell>
   );
 }
