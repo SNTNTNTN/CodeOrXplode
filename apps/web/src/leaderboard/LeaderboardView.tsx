@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  DEFAULT_STRIKE_PENALTY_MS,
   defaultBoothAdapter,
   formatDurationMs,
   type BoothAdapter,
@@ -20,13 +21,15 @@ export interface LeaderboardViewProps {
 
 export function LeaderboardView({
   adapter = defaultBoothAdapter,
-  initialDifficulty = 'normal',
+  initialDifficulty,
   initialEntries,
 }: LeaderboardViewProps) {
-  const [difficulty, setDifficulty] = useState<DifficultyLevel>(initialDifficulty);
+  const [difficulty, setDifficulty] = useState<DifficultyLevel>(initialDifficulty ?? 'easy');
+  const [strikePenaltyMs, setStrikePenaltyMs] = useState<number>(DEFAULT_STRIKE_PENALTY_MS);
   const [entries, setEntries] = useState<readonly LeaderboardEntry[]>(initialEntries ?? []);
   const [loading, setLoading] = useState(initialEntries === undefined);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const manualDifficultyRef = useRef<boolean>(initialDifficulty !== undefined);
 
   const loadLeaderboard = useCallback(
     async (targetDifficulty: DifficultyLevel, showSpinner: boolean) => {
@@ -46,6 +49,26 @@ export function LeaderboardView({
     },
     [adapter],
   );
+
+  useEffect(() => {
+    let active = true;
+    adapter
+      .getSettings()
+      .then((settings) => {
+        if (!active) {
+          return;
+        }
+        setStrikePenaltyMs(settings.strikePenaltyMs);
+        if (!manualDifficultyRef.current) {
+          setDifficulty(settings.difficulty);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [adapter]);
 
   useEffect(() => {
     let active = true;
@@ -106,7 +129,10 @@ export function LeaderboardView({
                 key={level}
                 type="button"
                 className={`leaderboard-filter ${difficulty === level ? 'leaderboard-filter-active' : ''}`}
-                onClick={() => setDifficulty(level)}
+                onClick={() => {
+                  manualDifficultyRef.current = true;
+                  setDifficulty(level);
+                }}
               >
                 {level}
               </button>
@@ -117,7 +143,7 @@ export function LeaderboardView({
 
       <main className="leaderboard-container">
         <div className="leaderboard-rule-note">
-          Defused rounds rank first · lower score wins (elapsed time + 15.000 s per strike)
+          Defused rounds rank first · lower score wins (elapsed time + {formatScoreSeconds(strikePenaltyMs)} per strike)
         </div>
 
         {errorMessage ? (

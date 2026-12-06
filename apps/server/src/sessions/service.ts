@@ -21,7 +21,7 @@ import { createToken, hashToken, tokenMatchesHash } from './tokens.js';
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'];
 export const PLAYABLE_MODULE_IDS: readonly string[] = ['code-output', 'function-shooter', 'hold-button', 'ide-inspection', 'ide-keypad', 'letter-lock', 'product-pool', 'tech-questions', 'whack-an-ide'];
 export const DEFAULT_ROUND_SETTINGS: Omit<RoundSettings, 'difficulty'> = {
-  durationMs: 300_000,
+  durationMs: 90_000,
   maxStrikes: 3,
   strikePenaltyMs: 15_000,
   mode: 'solo',
