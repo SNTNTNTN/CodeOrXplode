@@ -130,9 +130,10 @@ export function drawGameTimerScreen(
   ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
   ctx.fillText('88:88', w / 2, h * 0.54);
 
-  ctx.shadowColor = palette.glow;
+  const digits = state.mode === 'solved' ? palette : MODE_COLORS.critical;
+  ctx.shadowColor = digits.glow;
   ctx.shadowBlur = 6;
-  ctx.fillStyle = palette.primary;
+  ctx.fillStyle = digits.primary;
   ctx.fillText(state.timerText, w / 2, h * 0.54);
   ctx.shadowBlur = 0;
   ctx.fillText(state.timerText, w / 2, h * 0.54);

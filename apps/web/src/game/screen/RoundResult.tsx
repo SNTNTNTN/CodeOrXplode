@@ -133,6 +133,30 @@ function ResultRecording({
   );
 }
 
+function RoundResultEmblem({ solved }: { readonly solved: boolean }) {
+  return (
+    <span className="game-result-emblem" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="3.5"
+        strokeLinecap="round" strokeLinejoin="round">
+        {solved ? (
+          <path d="M12 25l8 8 16-18" />
+        ) : (
+          <path d="M24 5l4.5 10.5L39 10l-4.5 11L45 24l-10.5 4.5L39 39l-10.5-4.5L24 45l-4.5-10.5L9 39l4.5-10.5L3 24l10.5-4.5L9 9l10.5 5.5Z" />
+        )}
+      </svg>
+    </span>
+  );
+}
+
+function ResultStat({ label, value }: { readonly label: string; readonly value: string }) {
+  return (
+    <div className="game-result-stat">
+      <span className="player-label">{label}</span>
+      <span className="game-result-stat-value">{value}</span>
+    </div>
+  );
+}
+
 export function RoundResult({
   eventId,
   view,
@@ -157,12 +181,14 @@ export function RoundResult({
       aria-label="Round result"
       data-solved={solved}
     >
+      <RoundResultEmblem solved={solved} />
       <h2 className="game-result-title">{solved ? 'Device defused' : 'Device exploded'}</h2>
-      {failureMessage ? <p className="game-result-note">{failureMessage}</p> : null}
-      <p className="game-result-stats">
-        Solved {view.solvedCount}/{view.totalCount} · Strikes {view.strikes}
-        {solved && view.scoreMs !== null ? ` · Score ${formatRemainingTime(view.scoreMs)}` : ''}
-      </p>
+      {failureMessage ? <p className="game-result-reason">{failureMessage}</p> : null}
+      <div className="game-result-stats">
+        <ResultStat label="Solved" value={`${view.solvedCount}/${view.totalCount}`} />
+        <ResultStat label="Strikes" value={`${view.strikes}/${view.maxStrikes}`} />
+        {solved && view.scoreMs !== null ? <ResultStat label="Score" value={formatRemainingTime(view.scoreMs)} /> : null}
+      </div>
       {mode === 'practice' ? null : <AttemptNote attempt={details.attempt} />}
       <ResultRecording
         mode={mode}

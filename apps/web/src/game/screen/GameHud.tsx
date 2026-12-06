@@ -1,5 +1,4 @@
-import { TimerText } from '../PlayerShell.js';
-import { formatRemainingTime, type GameRoundView } from '../round/game-round.js';
+import type { GameRoundView } from '../round/game-round.js';
 
 export const LOW_TIME_MS = 30_000;
 
@@ -60,17 +59,8 @@ function StrikeMarks({ strikes, maxStrikes }: { readonly strikes: number; readon
 }
 
 export function GameHud({ view }: GameHudProps) {
-  const lowTime = view.status === 'playing' && view.remainingMs <= LOW_TIME_MS;
-  const remaining = formatRemainingTime(view.remainingMs);
-
   return (
     <header aria-label="Round status" className="player-section game-hud">
-      <div className="game-hud-timer-block">
-        <span className="player-label">Time remaining</span>
-        <time className="player-timer game-hud-timer" data-low={lowTime} aria-label={`Time remaining ${remaining}`}>
-          <TimerText text={remaining} />
-        </time>
-      </div>
       <div className="game-hud-stats">
         <div className="game-hud-stat">
           <span className="player-label">Strikes</span>
