@@ -8,6 +8,7 @@ export const DEFAULT_REWARD_DURATION_MS = 8 * 60 * 60 * 1000;
 const MAX_EVENT_NAME_LENGTH = 48;
 const MAX_MODULE_TYPE_LENGTH = 64;
 const MAX_ACTIVE_MODULE_TYPES = 20;
+const FIXED_MODULE_COUNT = 3;
 
 export interface EventSettings {
   readonly eventId: string;
@@ -111,7 +112,7 @@ function applySettingsPatch(current: StoredSettings, patch: Record<string, unkno
     next.difficulty = patch.difficulty as Difficulty;
   }
   if (patch.activeModuleTypes !== undefined) next.activeModuleTypes = parseModuleTypes(patch.activeModuleTypes);
-  if (patch.moduleCount !== undefined) next.moduleCount = integerInRange(patch.moduleCount, 'moduleCount', 1, 12);
+  next.moduleCount = FIXED_MODULE_COUNT;
   if (patch.maxStrikes !== undefined) next.maxStrikes = integerInRange(patch.maxStrikes, 'maxStrikes', 1, 10);
   if (patch.strikePenaltyMs !== undefined) {
     next.strikePenaltyMs = integerInRange(patch.strikePenaltyMs, 'strikePenaltyMs', 0, 120_000);
@@ -173,8 +174,8 @@ export function createEventService({ db, defaults, now = Date.now }: EventServic
   }
 
   function storedSettings(row: EventRow): StoredSettings {
-    if (!row.settings) return defaultSettings;
-    return { ...defaultSettings, ...(JSON.parse(row.settings) as Partial<StoredSettings>) };
+    if (!row.settings) return { ...defaultSettings, moduleCount: FIXED_MODULE_COUNT };
+    return { ...defaultSettings, ...(JSON.parse(row.settings) as Partial<StoredSettings>), moduleCount: FIXED_MODULE_COUNT };
   }
 
   function toActiveEvent(row: EventRow): ActiveEvent {

@@ -252,7 +252,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         durationMs: 180_000,
         difficulty: 'normal',
         activeModuleTypes: [...GAME_MODULE_IDS],
-        moduleCount: DEFAULT_MODULE_COUNT_BY_DIFFICULTY.normal,
+        moduleCount: 3,
         maxStrikes: 3,
         strikePenaltyMs: DEFAULT_STRIKE_PENALTY_MS,
         acceptingSessions: true,
@@ -738,11 +738,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     async updateSettings(patch) {
       const current = getCurrentEvent();
       const nextDifficulty = patch.difficulty ?? current.settings.difficulty;
-      const nextModuleCount =
-        patch.moduleCount ??
-        (patch.difficulty !== undefined
-          ? DEFAULT_MODULE_COUNT_BY_DIFFICULTY[nextDifficulty]
-          : current.settings.moduleCount);
+      const nextModuleCount = 3;
 
       const candidate: DraftEventSettings = {
         ...current.settings,

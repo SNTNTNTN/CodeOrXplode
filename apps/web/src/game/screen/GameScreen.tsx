@@ -4,14 +4,14 @@ import { readWhackTarget } from '../../../../../packages/game-engine/modules/wha
 import { loadManualBook, ManualView, type ManualBook } from '../../manual/index.js';
 import { MODULE_LABELS } from '../../modules/registry.js';
 import { ProductSticker } from '../../modules/whack-an-ide/ProductLogo.js';
-import { DeviceScene, SerialPlate, type FaceDecals, type ModuleStatus, type SceneRenderPreference } from '../../scene/index.js';
-import type { RoundController } from '../round/game-round.js';
+import { DeviceScene, SerialPlate, type FaceDecals, type GameBombMode, type ModuleStatus, type SceneRenderPreference } from '../../scene/index.js';
+import { formatRemainingTime, type RoundController } from '../round/game-round.js';
 import type { GameSoundPlayer } from '../round/game-sound.js';
 import { useGameRound } from '../round/useGameRound.js';
 import type { OfflinePreparation } from '../round/useRoundSource.js';
 import { ConnectionStatus } from './ConnectionStatus.js';
 import { PlayerShell } from '../PlayerShell.js';
-import { GameHud, MuteButton } from './GameHud.js';
+import { GameHud, LOW_TIME_MS, MuteButton } from './GameHud.js';
 import { ModuleOverlay } from './ModuleOverlay.js';
 import { RoundResult } from './RoundResult.js';
 import { SoloPanelSwitch, type SoloPanel } from './SoloPanelSwitch.js';
@@ -26,6 +26,30 @@ export interface GameScreenProps {
   readonly soundPlayer?: GameSoundPlayer;
   readonly renderMode?: SceneRenderPreference;
   readonly initialPanel?: SoloPanel;
+}
+
+function resolveBombMode(
+  status: 'waiting' | 'playing' | 'solved' | 'failed',
+  remainingMs: number,
+  strikes: number,
+  maxStrikes: number,
+): GameBombMode {
+  if (status === 'solved') {
+    return 'solved';
+  }
+  if (status === 'failed') {
+    return 'failed';
+  }
+  if (status === 'waiting') {
+    return 'idle';
+  }
+  if (remainingMs <= LOW_TIME_MS || strikes >= Math.max(1, maxStrikes - 1)) {
+    return 'critical';
+  }
+  if (strikes > 0 || remainingMs <= LOW_TIME_MS * 2) {
+    return 'caution';
+  }
+  return 'playing';
 }
 
 export function GameScreen({
@@ -83,6 +107,9 @@ export function GameScreen({
     }),
   ), [placements, view.solvedModuleIds, attempts]);
 
+  const bombMode = resolveBombMode(view.status, view.remainingMs, view.strikes, view.maxStrikes);
+  const timerText = formatRemainingTime(view.remainingMs);
+
   const openModule = (instanceId: string) => {
     setOpenInstanceId(instanceId);
     setMountedInstanceIds((current) => (current.includes(instanceId) ? current : [...current, instanceId]));
@@ -134,6 +161,13 @@ export function GameScreen({
             placements={placements}
             statuses={statuses}
             moduleLabels={MODULE_LABELS}
+            publicStates={publicStates}
+            timerText={timerText}
+            strikes={view.strikes}
+            maxStrikes={view.maxStrikes}
+            bombMode={bombMode}
+            serial={serial}
+            stickerProduct={stickerProduct}
             decals={decals}
             disabled={finished}
             renderMode={renderMode}

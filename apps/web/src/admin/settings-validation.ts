@@ -2,8 +2,9 @@ import type { DraftEventSettings, RewardPolicyUpdate } from './booth-contract';
 
 export const MIN_DURATION_MS = 30_000;
 export const MAX_DURATION_MS = 600_000;
-export const MIN_MODULE_COUNT = 1;
-export const MAX_MODULE_COUNT = 6;
+export const FIXED_MODULE_COUNT = 3;
+export const MIN_MODULE_COUNT = FIXED_MODULE_COUNT;
+export const MAX_MODULE_COUNT = FIXED_MODULE_COUNT;
 export const MIN_MAX_STRIKES = 1;
 export const MAX_MAX_STRIKES = 10;
 export const MAX_STRIKE_PENALTY_MS = 120_000;
@@ -49,22 +50,10 @@ export function validateEventSettings(
     errors.durationMs = `Duration must be between ${MIN_DURATION_MS / 1000}s and ${MAX_DURATION_MS / 1000}s`;
   }
 
-  if (
-    !Number.isInteger(settings.moduleCount) ||
-    settings.moduleCount < MIN_MODULE_COUNT ||
-    settings.moduleCount > MAX_MODULE_COUNT
-  ) {
-    errors.moduleCount = `Module count must be an integer between ${MIN_MODULE_COUNT} and ${MAX_MODULE_COUNT}`;
-  }
-
   if (settings.activeModuleTypes.length === 0) {
     errors.activeModuleTypes = 'Select at least one active module';
-  } else if (
-    Number.isInteger(settings.moduleCount) &&
-    settings.moduleCount >= MIN_MODULE_COUNT &&
-    settings.activeModuleTypes.length < settings.moduleCount
-  ) {
-    errors.activeModuleTypes = `Enable at least ${settings.moduleCount} active modules to match Modules per Round`;
+  } else if (settings.activeModuleTypes.length < FIXED_MODULE_COUNT) {
+    errors.activeModuleTypes = `Enable at least ${FIXED_MODULE_COUNT} active modules`;
   }
 
   if (
