@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  createPrng,
   createRound,
   ENGINE_VERSION,
   generate,
@@ -63,6 +64,7 @@ export interface ModuleView {
 
 export interface SessionView {
   readonly sessionId: string;
+  readonly eventId: string | null;
   readonly nickname: string;
   readonly difficulty: Difficulty;
   readonly status: SessionStatus;
@@ -132,6 +134,7 @@ interface StoredState {
 
 interface SessionRow {
   session_id: string;
+  event_id: number | null;
   status: 'active' | 'won' | 'lost' | 'abandoned';
   state: string;
   player_token_hash: string;
@@ -142,6 +145,7 @@ interface SessionRow {
 
 interface LoadedSession {
   readonly sessionId: string;
+  readonly eventId: string | null;
   readonly dbStatus: SessionRow['status'];
   readonly tokenHash: string;
   readonly nickname: string;
@@ -168,12 +172,47 @@ function parseDifficulty(value: unknown, fallback: Difficulty): Difficulty {
   throw new SessionError('INVALID_INPUT', `difficulty must be one of ${DIFFICULTIES.join(', ')}`);
 }
 
-function planModules(seed: string, difficulty: Difficulty): Placement[] {
+const BOMB_FACES: readonly BombFace[] = ['front', 'right', 'back', 'left'];
+const BOMB_SLOTS = BOMB_FACES.flatMap((face) => [0, 1, 2].map((slot) => ({ face, slot })));
+
+function sampleDistinct<T>(pool: readonly T[], count: number, random: () => number): T[] {
+  const available = [...pool];
+  return Array.from({ length: count }, () => {
+    const index = Math.floor(random() * available.length);
+    return available.splice(index, 1)[0]!;
+  });
+}
+
+function planModules(
+  seed: string,
+  difficulty: Difficulty,
+  configuredModuleTypes?: readonly string[],
+  configuredModuleCount?: number,
+): Placement[] {
+  const validConfigured = configuredModuleTypes
+    ? [...new Set(configuredModuleTypes)].filter((id) => PLAYABLE_MODULE_IDS.includes(id))
+    : [];
+  const allowedModuleIds = validConfigured.length > 0 ? validConfigured : PLAYABLE_MODULE_IDS;
+
+  if (configuredModuleCount !== undefined) {
+    const count = Math.max(1, Math.min(configuredModuleCount, allowedModuleIds.length, BOMB_SLOTS.length));
+    const sortedIds = [...allowedModuleIds].sort();
+    const drawModules = createPrng(JSON.stringify(['layout-event', 'modules', seed, count]));
+    const drawSlots = createPrng(JSON.stringify(['layout-event', 'slots', seed, count]));
+    const selectedModules = sampleDistinct(sortedIds, count, drawModules);
+    return sampleDistinct(BOMB_SLOTS, count, drawSlots).map(({ face, slot }, index) => ({
+      instanceId: `${face}:${slot}`,
+      moduleId: selectedModules[index]!,
+      face,
+      slot,
+    }));
+  }
+
   try {
-    return [...generateLayout(seed, { difficulty, allowedModuleIds: PLAYABLE_MODULE_IDS })];
+    return [...generateLayout(seed, { difficulty, allowedModuleIds })];
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    return PLAYABLE_MODULE_IDS.map((moduleId, index) => ({
+    return allowedModuleIds.map((moduleId, index) => ({
       instanceId: `${moduleId}-${index}`,
       moduleId,
       face: 'front',
@@ -219,9 +258,12 @@ export function createSessionService(options: SessionServiceOptions) {
   const timers = new Map<string, NodeJS.Timeout>();
 
   const selectSession = db.prepare(
-    'SELECT session_id, status, state, player_token_hash, nickname, difficulty, settings FROM sessions WHERE session_id = ?',
+    'SELECT session_id, event_id, status, state, player_token_hash, nickname, difficulty, settings FROM sessions WHERE session_id = ?',
   );
   const selectActiveSessionIds = db.prepare("SELECT session_id FROM sessions WHERE status = 'active' ORDER BY id");
+  const selectActiveSessionIdsByEvent = db.prepare(
+    "SELECT session_id FROM sessions WHERE status = 'active' AND event_id = ? ORDER BY id",
+  );
   const insertSession = db.prepare(`
     INSERT INTO sessions
       (session_id, event_id, seed, engine_version, revision, status, state, player_token_hash, participant_id, nickname,
@@ -255,6 +297,7 @@ export function createSessionService(options: SessionServiceOptions) {
     const state = JSON.parse(row.state) as StoredState;
     return {
       sessionId: row.session_id,
+      eventId: row.event_id === null ? null : String(row.event_id),
       dbStatus: row.status,
       tokenHash: row.player_token_hash,
       nickname: row.nickname,
@@ -277,6 +320,7 @@ export function createSessionService(options: SessionServiceOptions) {
     const abandoned = session.dbStatus === 'abandoned';
     return {
       sessionId: session.sessionId,
+      eventId: session.eventId,
       nickname: session.nickname,
       difficulty: session.difficulty,
       status: abandoned ? 'abandoned' : round.status,
@@ -381,7 +425,7 @@ export function createSessionService(options: SessionServiceOptions) {
     const settings: SessionSettings = event ? toRoundSettings(event.settings) : baseSettings;
     const sessionId = randomUUID();
     const seed = randomUUID();
-    const placements = planModules(seed, difficulty);
+    const placements = planModules(seed, difficulty, event?.settings.activeModuleTypes, event?.settings.moduleCount);
     const snapshot: EngineSnapshot = {
       sessionId,
       revision: 0,
@@ -422,9 +466,26 @@ export function createSessionService(options: SessionServiceOptions) {
     return get(sessionId);
   }
 
-  function listActive(): SessionView[] {
-    return selectActiveSessionIds
-      .all()
+  function listActive(eventId?: unknown): SessionView[] {
+    let rows: unknown[];
+    if (eventId === undefined || eventId === '') {
+      rows = selectActiveSessionIds.all();
+    } else if (options.events) {
+      let resolvedId: number;
+      try {
+        resolvedId = options.events.resolveEventId(eventId);
+      } catch {
+        throw new SessionError('NOT_FOUND', 'Event not found');
+      }
+      rows = selectActiveSessionIdsByEvent.all(resolvedId);
+    } else {
+      const id = typeof eventId === 'string' && /^\d+$/.test(eventId) ? Number(eventId) : NaN;
+      if (!Number.isSafeInteger(id)) {
+        throw new SessionError('INVALID_INPUT', 'eventId must be an integer');
+      }
+      rows = selectActiveSessionIdsByEvent.all(id);
+    }
+    return rows
       .map((row) => (row as { session_id: string }).session_id)
       .map((sessionId) => get(sessionId))
       .filter((session) => session.status === 'waiting' || session.status === 'playing');

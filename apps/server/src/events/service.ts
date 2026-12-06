@@ -40,6 +40,7 @@ export interface RewardPolicy {
 
 export interface ActiveEvent {
   readonly id: number;
+  readonly status: 'active' | 'closed';
   readonly settings: EventSettings;
   readonly rewardPolicy: RewardPolicy;
 }
@@ -61,6 +62,7 @@ interface EventRow {
   id: number;
   name: string;
   active: number;
+  is_current: number;
   settings: string | null;
   created_at: string;
   created_at_ms: number | null;
@@ -147,16 +149,19 @@ export function createEventService({ db, defaults, now = Date.now }: EventServic
     acceptingSessions: true,
   };
 
-  const selectActive = db.prepare('SELECT * FROM events WHERE active = 1');
+  const selectCurrent = db.prepare('SELECT * FROM events WHERE is_current = 1 AND active = 1');
+  const selectLatestActive = db.prepare('SELECT * FROM events WHERE active = 1 ORDER BY id DESC LIMIT 1');
   const selectById = db.prepare('SELECT * FROM events WHERE id = ?');
-  const selectAll = db.prepare('SELECT * FROM events ORDER BY id DESC');
+  const selectAll = db.prepare('SELECT * FROM events ORDER BY active DESC, id DESC');
   const selectNameTaken = db.prepare('SELECT 1 FROM events WHERE name = ?');
   const countEvents = db.prepare('SELECT COUNT(*) AS count FROM events');
+  const clearCurrent = db.prepare('UPDATE events SET is_current = 0 WHERE is_current = 1');
+  const markCurrent = db.prepare('UPDATE events SET is_current = 1 WHERE id = ?');
   const insertEvent = db.prepare(`
-    INSERT INTO events (name, active, settings, created_at_ms, reward_starts_at_ms, reward_duration_ms, reward_windows)
-    VALUES (@name, 1, @settings, @createdAtMs, @createdAtMs, @rewardDurationMs, @rewardWindows)
+    INSERT INTO events (name, active, is_current, settings, created_at_ms, reward_starts_at_ms, reward_duration_ms, reward_windows)
+    VALUES (@name, 1, 1, @settings, @createdAtMs, @createdAtMs, @rewardDurationMs, @rewardWindows)
   `);
-  const closeEvent = db.prepare('UPDATE events SET active = 0, closed_at_ms = ? WHERE id = ?');
+  const closeEventById = db.prepare('UPDATE events SET active = 0, is_current = 0, closed_at_ms = ? WHERE id = ?');
   const updateEvent = db.prepare('UPDATE events SET name = @name, settings = @settings WHERE id = @id');
   const updatePolicy = db.prepare(`
     UPDATE events SET reward_starts_at_ms = @startsAtMs, reward_duration_ms = @durationMs, reward_windows = @windows
@@ -173,9 +178,16 @@ export function createEventService({ db, defaults, now = Date.now }: EventServic
   }
 
   function toActiveEvent(row: EventRow): ActiveEvent {
+    const settings = storedSettings(row);
     return {
       id: row.id,
-      settings: { eventId: String(row.id), eventName: row.name, ...storedSettings(row) },
+      status: row.active === 1 ? 'active' : 'closed',
+      settings: {
+        eventId: String(row.id),
+        eventName: row.name,
+        ...settings,
+        acceptingSessions: row.active === 1 ? settings.acceptingSessions : false,
+      },
       rewardPolicy: {
         eventStartAtMs: row.reward_starts_at_ms ?? createdAtMs(row),
         eventDurationMs: row.reward_duration_ms ?? DEFAULT_REWARD_DURATION_MS,
@@ -202,6 +214,7 @@ export function createEventService({ db, defaults, now = Date.now }: EventServic
 
   function insert(name: string, settings: StoredSettings, rewardDurationMs: number, rewardWindows: number): EventRow {
     try {
+      clearCurrent.run();
       const { lastInsertRowid } = insertEvent.run({
         name,
         settings: JSON.stringify(settings),
@@ -216,15 +229,25 @@ export function createEventService({ db, defaults, now = Date.now }: EventServic
     }
   }
 
+  function promoteOrCreateActive(): EventRow {
+    const existingActive = selectLatestActive.get() as EventRow | undefined;
+    if (existingActive) {
+      clearCurrent.run();
+      markCurrent.run(existingActive.id);
+      return selectById.get(existingActive.id) as EventRow;
+    }
+    return insert(nextDefaultName(), defaultSettings, DEFAULT_REWARD_DURATION_MS, 1);
+  }
+
   function ensureActive(): ActiveEvent {
     return withTransaction(db, () => {
-      const row = selectActive.get() as EventRow | undefined;
-      return toActiveEvent(row ?? insert(nextDefaultName(), defaultSettings, DEFAULT_REWARD_DURATION_MS, 1));
+      const row = selectCurrent.get() as EventRow | undefined;
+      return toActiveEvent(row ?? promoteOrCreateActive());
     });
   }
 
   function getActive(): ActiveEvent {
-    const row = selectActive.get() as EventRow | undefined;
+    const row = selectCurrent.get() as EventRow | undefined;
     return row ? toActiveEvent(row) : ensureActive();
   }
 
@@ -246,10 +269,55 @@ export function createEventService({ db, defaults, now = Date.now }: EventServic
     return (selectAll.all() as EventRow[]).map(toSummary);
   }
 
-  function updateSettings(patch: Record<string, unknown>): EventSettings {
+  function create(eventName: unknown): EventSettings {
     return withTransaction(db, () => {
-      const active = getActive();
-      const row = selectById.get(active.id) as EventRow;
+      const current = selectCurrent.get() as EventRow | undefined;
+      const name = eventName === undefined ? nextDefaultName() : parseEventName(eventName);
+      const settings = current
+        ? { ...storedSettings(current), activeModuleTypes: [...defaultSettings.activeModuleTypes], acceptingSessions: true }
+        : { ...defaultSettings, activeModuleTypes: [...defaultSettings.activeModuleTypes] };
+      const created = insert(
+        name,
+        settings,
+        current?.reward_duration_ms ?? DEFAULT_REWARD_DURATION_MS,
+        current?.reward_windows ?? 1,
+      );
+      return toActiveEvent(created).settings;
+    });
+  }
+
+  function select(eventId: unknown): EventSettings {
+    return withTransaction(db, () => {
+      const id = resolveEventId(eventId);
+      const row = selectById.get(id) as EventRow;
+      if (row.active === 1) {
+        clearCurrent.run();
+        markCurrent.run(row.id);
+      }
+      return toActiveEvent(selectById.get(row.id) as EventRow).settings;
+    });
+  }
+
+  function close(eventId: unknown): EventSettings {
+    return withTransaction(db, () => {
+      const id = resolveEventId(eventId);
+      const row = selectById.get(id) as EventRow;
+      if (row.active !== 1) {
+        throw new BoothError('CONFLICT', 'Event is already archived');
+      }
+      closeEventById.run(now(), row.id);
+      const current = selectCurrent.get() as EventRow | undefined;
+      return toActiveEvent(current ?? promoteOrCreateActive()).settings;
+    });
+  }
+
+  function updateSettings(patch: Record<string, unknown>, eventId?: unknown): EventSettings {
+    return withTransaction(db, () => {
+      const targetId = resolveEventId(eventId);
+      const row = selectById.get(targetId) as EventRow;
+      if (row.active !== 1) {
+        throw new BoothError('CONFLICT', 'Archived events cannot be edited');
+      }
       const name = patch.eventName === undefined ? row.name : parseEventName(patch.eventName);
       const settings = applySettingsPatch(storedSettings(row), patch);
       try {
@@ -287,10 +355,12 @@ export function createEventService({ db, defaults, now = Date.now }: EventServic
 
   function reset(eventName: unknown): EventSettings {
     return withTransaction(db, () => {
-      const previous = selectActive.get() as EventRow | undefined;
+      const previous = selectCurrent.get() as EventRow | undefined;
       const name = eventName === undefined ? nextDefaultName() : parseEventName(eventName);
-      if (previous) closeEvent.run(now(), previous.id);
-      const settings = previous ? { ...storedSettings(previous), acceptingSessions: true } : defaultSettings;
+      if (previous) closeEventById.run(now(), previous.id);
+      const settings = previous
+        ? { ...storedSettings(previous), activeModuleTypes: [...defaultSettings.activeModuleTypes], acceptingSessions: true }
+        : { ...defaultSettings, activeModuleTypes: [...defaultSettings.activeModuleTypes] };
       const created = insert(
         name,
         settings,
@@ -301,7 +371,7 @@ export function createEventService({ db, defaults, now = Date.now }: EventServic
     });
   }
 
-  return { ensureActive, getActive, getById, resolveEventId, list, updateSettings, updateRewardPolicy, reset };
+  return { ensureActive, getActive, getById, resolveEventId, list, create, select, close, updateSettings, updateRewardPolicy, reset };
 }
 
 export type EventService = ReturnType<typeof createEventService>;

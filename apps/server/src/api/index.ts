@@ -90,8 +90,9 @@ export function createApiRouter({ sessions, adminAuth }: ApiDependencies): expre
 
   router.get(
     '/spectator/sessions',
-    handle((_req, res) => {
-      res.json({ sessions: sessions.listActive() });
+    handle((req, res) => {
+      const eventId = typeof req.query.eventId === 'string' ? req.query.eventId : undefined;
+      res.json({ sessions: sessions.listActive(eventId) });
     }),
   );
 
