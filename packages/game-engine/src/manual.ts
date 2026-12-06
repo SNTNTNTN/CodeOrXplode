@@ -1,5 +1,6 @@
 import { getFunctionShooterManual } from '../modules/function-shooter/manual.js';
 import { getIdeInspectionManual } from '../modules/ide-inspection/manual.js';
+import { getCodeOutputManual } from '../modules/code-output/manual.js';
 import { getHoldButtonManual } from '../modules/hold-button/manual.js';
 import { getIdeKeypadManual } from '../modules/ide-keypad/manual.js';
 import { getLetterLockManual } from '../modules/letter-lock/manual.js';
@@ -31,6 +32,7 @@ type ManualSource = (difficulty: Difficulty) => Omit<ManualEntry, 'difficulty'>;
 
 const MODULE_MANUALS: ReadonlyMap<string, ManualSource> = new Map<string, ManualSource>([
   [testModuleManual.moduleId, () => testModuleManual],
+  ['code-output', getCodeOutputManual],
   ['function-shooter', getFunctionShooterManual],
   ['hold-button', getHoldButtonManual],
   ['ide-inspection', getIdeInspectionManual],
