@@ -12,6 +12,7 @@ import {
   type ModuleCatalogEntry,
   type NewRewardInput,
   type OfflineResultImport,
+  type PublicEventsResult,
   type RewardClaim,
   type RewardInventorySummary,
   type RewardItem,
@@ -20,6 +21,7 @@ import {
   type SpectatorSnapshot,
 } from './booth-contract';
 import { createMockBoothAdapter } from './mock-booth-adapter';
+import { GAME_MODULE_IDS, moduleRegistry } from '../modules/registry';
 import {
   fetchLiveSpectatorSnapshot,
   mapServerDifficulty,
@@ -99,11 +101,11 @@ interface ServerOfflineResult {
 
 const DEFAULT_TOKEN_STORAGE_KEY = 'codeorxplode.admin.token';
 
-const LIVE_MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
-  { moduleType: 'function-shooter', label: 'Function Shooter', productionReady: true },
-  { moduleType: 'product-pool', label: 'Product Pool', productionReady: true },
-  { moduleType: 'ide-inspection', label: 'IDE Inspection Quick Fix', productionReady: true },
-];
+const LIVE_MODULE_CATALOG: readonly ModuleCatalogEntry[] = GAME_MODULE_IDS.map((moduleType) => ({
+  moduleType,
+  label: moduleRegistry[moduleType]?.label ?? moduleType,
+  productionReady: true,
+}));
 
 function toServerDifficulty(difficulty: DifficultyLevel): 'easy' | 'medium' | 'hard' {
   if (difficulty === 'normal') {
@@ -244,6 +246,17 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
   const storageKey = options.storageKey ?? DEFAULT_TOKEN_STORAGE_KEY;
   const fetchImpl = options.fetchImpl ?? fetch;
 
+  interface SpectatorChannel {
+    readonly key: string;
+    readonly requestedEventId?: string;
+    resolvedEventId: string;
+    eventName: string;
+    topRecord: LeaderboardEntry | null;
+    latestSnapshot: SpectatorSnapshot | null;
+    readonly listeners: Set<SpectatorListener>;
+    stop: (() => void) | null;
+  }
+
   let authToken: StoredAdminToken | null = readStoredToken(storageKey);
   let featuredSessionOverride: string | null | undefined = undefined;
   let selectedEventId: string | null = null;
@@ -253,8 +266,7 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
   let currentDifficulty: DifficultyLevel = 'easy';
   let cachedTopRecord: LeaderboardEntry | null = null;
   let latestSnapshot: SpectatorSnapshot | null = null;
-  const listeners = new Set<SpectatorListener>();
-  let stopPolling: (() => void) | null = null;
+  const channels = new Map<string, SpectatorChannel>();
 
   function activeToken(): StoredAdminToken | null {
     if (!authToken) {
@@ -331,16 +343,19 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
     return response.text();
   }
 
-  async function fetchActiveSettings(): Promise<DraftEventSettings> {
-    const payload = await requestJson<{ settings: ServerEventSettings }>('/api/settings', {
-      method: 'GET',
-    });
+  async function fetchActiveSettings(eventId?: string): Promise<DraftEventSettings> {
+    const payload = await requestJson<{ settings: ServerEventSettings }>(
+      `/api/settings${eventQuerySuffix(eventId ?? null)}`,
+      { method: 'GET' },
+    );
     const settings = mapServerSettings(payload.settings);
-    currentEventId = settings.eventId;
-    currentEventName = settings.eventName;
-    currentDifficulty = settings.difficulty;
-    if (selectedEventId === currentEventId) {
-      selectedEventId = null;
+    if (!eventId) {
+      currentEventId = settings.eventId;
+      currentEventName = settings.eventName;
+      currentDifficulty = settings.difficulty;
+      if (selectedEventId === currentEventId) {
+        selectedEventId = null;
+      }
     }
     return settings;
   }
@@ -364,20 +379,55 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
     return (payload.entries ?? []).map(mapServerLeaderboardEntry);
   }
 
-  async function syncEventMeta(): Promise<DraftEventSettings> {
-    const settings = await fetchActiveSettings();
-    const rows = await fetchLeaderboardRows({ difficulty: settings.difficulty, limit: 1 });
-    cachedTopRecord = rows.find((row) => row.outcome === 'solved') ?? null;
-    return settings;
+  async function syncEventMeta(
+    eventId?: string,
+  ): Promise<{ settings: DraftEventSettings; topRecord: LeaderboardEntry | null }> {
+    const settings = await fetchActiveSettings(eventId);
+    const rows = await fetchLeaderboardRows({
+      eventId: settings.eventId,
+      difficulty: settings.difficulty,
+      limit: 1,
+    });
+    const topRecord = rows.find((row) => row.outcome === 'solved') ?? null;
+    if (!eventId) {
+      cachedTopRecord = topRecord;
+    }
+    const key = eventId ?? '';
+    const channel = channels.get(key);
+    if (channel) {
+      channel.resolvedEventId = settings.eventId;
+      channel.eventName = settings.eventName;
+      channel.topRecord = topRecord;
+    }
+    return { settings, topRecord };
   }
 
   void syncEventMeta().catch(() => undefined);
 
-  function dispatchSnapshot(snapshot: SpectatorSnapshot): void {
-    latestSnapshot = snapshot;
-    for (const listener of listeners) {
+  function dispatchChannelSnapshot(channel: SpectatorChannel, snapshot: SpectatorSnapshot): void {
+    channel.latestSnapshot = snapshot;
+    if (!channel.requestedEventId) {
+      latestSnapshot = snapshot;
+    }
+    for (const listener of channel.listeners) {
       listener(snapshot);
     }
+  }
+
+  async function refreshChannelNow(channel: SpectatorChannel): Promise<SpectatorSnapshot> {
+    const { settings, topRecord } = await syncEventMeta(channel.requestedEventId);
+    const snapshot = await fetchLiveSpectatorSnapshot({
+      selectedSessionId:
+        settings.eventId === currentEventId ? featuredSessionOverride : undefined,
+      eventId: settings.eventId,
+      eventName: settings.eventName,
+      topRecord,
+      recentModuleEvents: channel.latestSnapshot?.recentModuleEvents ?? [],
+      apiBaseUrl,
+      fetchImpl,
+    });
+    dispatchChannelSnapshot(channel, snapshot);
+    return snapshot;
   }
 
   async function refreshSpectatorNow(): Promise<SpectatorSnapshot> {
@@ -391,35 +441,69 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       apiBaseUrl,
       fetchImpl,
     });
-    dispatchSnapshot(snapshot);
+    latestSnapshot = snapshot;
+    const defaultChannel = channels.get('');
+    if (defaultChannel) {
+      dispatchChannelSnapshot(defaultChannel, snapshot);
+    }
+    for (const channel of channels.values()) {
+      if (channel.requestedEventId && channel.requestedEventId === currentEventId) {
+        void refreshChannelNow(channel).catch(() => undefined);
+      }
+    }
     return snapshot;
   }
 
-  function ensurePolling(): void {
-    if (stopPolling || listeners.size === 0) {
+  function getOrCreateChannel(eventId?: string): SpectatorChannel {
+    const key = eventId ?? '';
+    const existing = channels.get(key);
+    if (existing) {
+      return existing;
+    }
+    const created: SpectatorChannel = {
+      key,
+      requestedEventId: eventId,
+      resolvedEventId: eventId ?? currentEventId,
+      eventName: eventId && eventId !== currentEventId ? 'Code or Explode' : currentEventName,
+      topRecord: eventId && eventId !== currentEventId ? null : cachedTopRecord,
+      latestSnapshot: null,
+      listeners: new Set(),
+      stop: null,
+    };
+    channels.set(key, created);
+    return created;
+  }
+
+  function ensureChannelPolling(channel: SpectatorChannel): void {
+    if (channel.stop || channel.listeners.size === 0) {
       return;
     }
-    stopPolling = pollLiveSpectator(
+    void syncEventMeta(channel.requestedEventId).catch(() => undefined);
+    channel.stop = pollLiveSpectator(
       (snapshot) => {
-        void syncEventMeta().catch(() => undefined);
-        dispatchSnapshot(snapshot);
+        void syncEventMeta(channel.requestedEventId).catch(() => undefined);
+        dispatchChannelSnapshot(channel, snapshot);
       },
       {
         intervalMs: pollIntervalMs,
         apiBaseUrl,
         fetchImpl,
-        getSelectedSessionId: () => featuredSessionOverride,
-        getEventId: () => currentEventId,
-        getEventName: () => currentEventName,
-        getTopRecord: () => cachedTopRecord,
+        getSelectedSessionId: () =>
+          channel.resolvedEventId === currentEventId ? featuredSessionOverride : undefined,
+        getEventId: () => channel.resolvedEventId,
+        getEventName: () => channel.eventName,
+        getTopRecord: () => channel.topRecord,
       },
     );
   }
 
-  function teardownPollingIfIdle(): void {
-    if (listeners.size === 0 && stopPolling) {
-      stopPolling();
-      stopPolling = null;
+  function teardownChannelIfIdle(channel: SpectatorChannel): void {
+    if (channel.listeners.size === 0) {
+      if (channel.stop) {
+        channel.stop();
+        channel.stop = null;
+      }
+      channels.delete(channel.key);
     }
   }
 
@@ -504,9 +588,15 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       return cachedEvents;
     },
 
+    async listPublicEvents(): Promise<PublicEventsResult> {
+      const payload = await requestJson<PublicEventsResult>('/api/events', { method: 'GET' });
+      cachedEvents = payload.events;
+      return payload;
+    },
+
     async createEvent(eventName: string): Promise<DraftEventSettings> {
       const payload = await requestJson<{ settings: ServerEventSettings }>(
-        '/api/admin/events/reset',
+        '/api/admin/events',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -519,6 +609,7 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       const settings = mapServerSettings(payload.settings);
       currentEventId = settings.eventId;
       currentEventName = settings.eventName;
+      currentDifficulty = settings.difficulty;
       cachedTopRecord = null;
       void refreshSpectatorNow().catch(() => undefined);
       return settings;
@@ -530,28 +621,35 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       if (!target) {
         throw new Error(`Event not found: ${eventId}`);
       }
-      const activeSettings = await fetchActiveSettings();
-      if (target.eventId === activeSettings.eventId) {
+      if (target.status === 'active') {
+        const payload = await requestJson<{ settings: ServerEventSettings }>(
+          `/api/admin/events/${encodeURIComponent(eventId)}/select`,
+          { method: 'POST' },
+          true,
+        );
         selectedEventId = null;
-        return activeSettings;
+        featuredSessionOverride = null;
+        const settings = mapServerSettings(payload.settings);
+        currentEventId = settings.eventId;
+        currentEventName = settings.eventName;
+        currentDifficulty = settings.difficulty;
+        cachedTopRecord = null;
+        void refreshSpectatorNow().catch(() => undefined);
+        return settings;
       }
       selectedEventId = target.eventId;
-      return {
-        ...activeSettings,
-        eventId: target.eventId,
-        eventName: target.eventName,
-        acceptingSessions: false,
-      };
+      const payload = await requestJson<{ settings: ServerEventSettings }>(
+        `/api/admin/settings${eventQuerySuffix(target.eventId)}`,
+        { method: 'GET' },
+        true,
+      );
+      return mapServerSettings(payload.settings);
     },
 
-    async closeEvent(_eventId: string): Promise<void> {
+    async closeEvent(eventId: string): Promise<void> {
       const payload = await requestJson<{ settings: ServerEventSettings }>(
-        '/api/admin/events/reset',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({}),
-        },
+        `/api/admin/events/${encodeURIComponent(eventId)}/close`,
+        { method: 'POST' },
         true,
       );
       selectedEventId = null;
@@ -559,6 +657,7 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       const settings = mapServerSettings(payload.settings);
       currentEventId = settings.eventId;
       currentEventName = settings.eventName;
+      currentDifficulty = settings.difficulty;
       cachedTopRecord = null;
       void refreshSpectatorNow().catch(() => undefined);
     },
@@ -567,21 +666,20 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       return LIVE_MODULE_CATALOG;
     },
 
-    async getSettings(): Promise<DraftEventSettings> {
-      const activeSettings = await fetchActiveSettings();
+    async getSettings(eventId?: string): Promise<DraftEventSettings> {
+      if (eventId) {
+        return fetchActiveSettings(eventId);
+      }
       const inspectedId = targetAdminEventId();
       if (inspectedId) {
-        const inspected = cachedEvents.find((item) => item.eventId === inspectedId);
-        if (inspected) {
-          return {
-            ...activeSettings,
-            eventId: inspected.eventId,
-            eventName: inspected.eventName,
-            acceptingSessions: false,
-          };
-        }
+        const payload = await requestJson<{ settings: ServerEventSettings }>(
+          `/api/admin/settings${eventQuerySuffix(inspectedId)}`,
+          { method: 'GET' },
+          true,
+        );
+        return mapServerSettings(payload.settings);
       }
-      return activeSettings;
+      return fetchActiveSettings();
     },
 
     async updateSettings(patch): Promise<DraftEventSettings> {
@@ -793,9 +891,9 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       return mapServerOfflineResult(payload.result, currentEventId);
     },
 
-    async getEventStats(): Promise<EventStats> {
+    async getEventStats(eventId?: string): Promise<EventStats> {
       const payload = await requestJson<{ stats: EventStats }>(
-        `/api/admin/stats${eventQuerySuffix(targetAdminEventId())}`,
+        `/api/admin/stats${eventQuerySuffix(eventId ?? targetAdminEventId())}`,
         { method: 'GET' },
         true,
       );
@@ -810,28 +908,42 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       );
     },
 
-    async getSpectatorSnapshot(sessionId?: string) {
-      await syncEventMeta();
-      const targetSession = sessionId !== undefined ? sessionId : featuredSessionOverride;
+    async getSpectatorSnapshot(sessionId?: string, eventId?: string) {
+      const { settings, topRecord } = await syncEventMeta(eventId);
+      const targetSession =
+        sessionId !== undefined
+          ? sessionId
+          : settings.eventId === currentEventId
+            ? featuredSessionOverride
+            : undefined;
+      const channel = channels.get(eventId ?? '');
       const snapshot = await fetchLiveSpectatorSnapshot({
         selectedSessionId: targetSession,
-        eventId: currentEventId,
-        eventName: currentEventName,
-        topRecord: cachedTopRecord,
-        recentModuleEvents: latestSnapshot?.recentModuleEvents ?? [],
+        eventId: settings.eventId,
+        eventName: settings.eventName,
+        topRecord,
+        recentModuleEvents:
+          channel?.latestSnapshot?.recentModuleEvents ??
+          (eventId ? [] : latestSnapshot?.recentModuleEvents ?? []),
         apiBaseUrl,
         fetchImpl,
       });
-      latestSnapshot = snapshot;
+      if (!eventId) {
+        latestSnapshot = snapshot;
+      }
+      if (channel) {
+        channel.latestSnapshot = snapshot;
+      }
       return snapshot;
     },
 
-    subscribeSpectator(listener: SpectatorListener) {
-      listeners.add(listener);
-      ensurePolling();
+    subscribeSpectator(listener: SpectatorListener, eventId?: string) {
+      const channel = getOrCreateChannel(eventId);
+      channel.listeners.add(listener);
+      ensureChannelPolling(channel);
       return () => {
-        listeners.delete(listener);
-        teardownPollingIfIdle();
+        channel.listeners.delete(listener);
+        teardownChannelIfIdle(channel);
       };
     },
   };

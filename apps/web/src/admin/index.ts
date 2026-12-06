@@ -2,6 +2,8 @@ export { AdminLogin } from './AdminLogin';
 export type { AdminLoginProps } from './AdminLogin';
 export { AdminView } from './AdminView';
 export type { AdminViewProps } from './AdminView';
+export { EventSelectorBar } from './EventSelectorBar';
+export type { EventSelectorBarProps } from './EventSelectorBar';
 export { EventSettingsPanel } from './EventSettingsPanel';
 export type { EventSettingsPanelProps } from './EventSettingsPanel';
 export { OfflineResultsPanel } from './OfflineResultsPanel';
@@ -30,6 +32,7 @@ export type {
   NewRewardInput,
   OfflineResultImport,
   OfflineResultStatus,
+  PublicEventsResult,
   PublicFunctionShooterShot,
   ResultSource,
   RewardAvailability,
@@ -45,6 +48,13 @@ export type {
   SpectatorSessionSummary,
   SpectatorSnapshot,
 } from './booth-contract';
+export {
+  buildLeaderboardEventPath,
+  buildSpectatorEventPath,
+  readEventIdFromLocation,
+  writeEventIdToLocation,
+} from './event-query';
+export { useDevNavToggle } from './useDevNavToggle';
 export { formatCountdownMs, formatDurationMs } from './format-ms';
 export {
   createLiveBoothAdapter,

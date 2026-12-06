@@ -209,7 +209,7 @@ export function createOfflineResultService({ db, now = Date.now, roundSettings }
        event_id)
     VALUES
       (@sessionId, @seed, @engineVersion, @moduleId, @settings, @tokenHash, @nickname, @participantId, @difficulty, @issuedAtMs,
-       (SELECT id FROM events WHERE active = 1))
+       (SELECT id FROM events WHERE is_current = 1 AND active = 1 LIMIT 1))
   `);
   const selectTicket = db.prepare('SELECT * FROM offline_tickets WHERE session_id = ?');
   const selectImport = db.prepare('SELECT * FROM offline_imports WHERE import_id = ?');

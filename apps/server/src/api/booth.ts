@@ -51,9 +51,16 @@ export function createBoothRouter(deps: BoothRouterDependencies): express.Router
   };
 
   router.get(
-    '/settings',
+    '/events',
     handle((_req, res) => {
-      res.json({ settings: events.getActive().settings });
+      res.json({ events: events.list(), currentEventId: String(events.getActive().id) });
+    }),
+  );
+
+  router.get(
+    '/settings',
+    handle((req, res) => {
+      res.json({ settings: events.getById(events.resolveEventId(query(req, 'eventId'))).settings });
     }),
   );
 
@@ -80,12 +87,21 @@ export function createBoothRouter(deps: BoothRouterDependencies): express.Router
     }),
   );
 
+  router.get(
+    '/admin/settings',
+    requireAdmin,
+    handle((req, res) => {
+      res.json({ settings: events.getById(events.resolveEventId(query(req, 'eventId'))).settings });
+    }),
+  );
+
   router.put(
     '/admin/settings',
     requireAdmin,
     json,
     handle((req, res) => {
-      res.json({ settings: events.updateSettings(body(req)) });
+      const payload = body(req);
+      res.json({ settings: events.updateSettings(payload, query(req, 'eventId') ?? payload.eventId) });
     }),
   );
 
@@ -94,6 +110,31 @@ export function createBoothRouter(deps: BoothRouterDependencies): express.Router
     requireAdmin,
     handle((_req, res) => {
       res.json({ events: events.list() });
+    }),
+  );
+
+  router.post(
+    '/admin/events',
+    requireAdmin,
+    json,
+    handle((req, res) => {
+      res.status(201).json({ settings: events.create(body(req).eventName) });
+    }),
+  );
+
+  router.post(
+    '/admin/events/:eventId/select',
+    requireAdmin,
+    handle((req, res) => {
+      res.json({ settings: events.select(req.params.eventId) });
+    }),
+  );
+
+  router.post(
+    '/admin/events/:eventId/close',
+    requireAdmin,
+    handle((req, res) => {
+      res.json({ settings: events.close(req.params.eventId) });
     }),
   );
 

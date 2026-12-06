@@ -59,6 +59,12 @@ export function validateEventSettings(
 
   if (settings.activeModuleTypes.length === 0) {
     errors.activeModuleTypes = 'Select at least one active module';
+  } else if (
+    Number.isInteger(settings.moduleCount) &&
+    settings.moduleCount >= MIN_MODULE_COUNT &&
+    settings.activeModuleTypes.length < settings.moduleCount
+  ) {
+    errors.activeModuleTypes = `Enable at least ${settings.moduleCount} active modules to match Modules per Round`;
   }
 
   if (

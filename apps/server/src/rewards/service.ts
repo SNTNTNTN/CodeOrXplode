@@ -231,7 +231,10 @@ export function createRewardService({ db, events, now = Date.now }: RewardServic
 
   function createReward(input: Record<string, unknown>): RewardItem {
     return withTransaction(db, () => {
-      const event = events.getActive();
+      const event = events.getById(events.resolveEventId(input.eventId));
+      if (event.status !== 'active') {
+        throw new BoothError('CONFLICT', 'Cannot add rewards to an archived event');
+      }
       const { lastInsertRowid } = insertReward.run({
         eventId: event.id,
         name: text(input.name, 'name', MAX_NAME_LENGTH),
@@ -277,7 +280,10 @@ export function createRewardService({ db, events, now = Date.now }: RewardServic
 
   function updateConfig(input: Record<string, unknown>): RewardInventory {
     return withTransaction(db, () => {
-      const event = events.getActive();
+      const event = events.getById(events.resolveEventId(input.eventId));
+      if (event.status !== 'active') {
+        throw new BoothError('CONFLICT', 'Cannot edit rewards on an archived event');
+      }
       events.updateRewardPolicy(event.id, {
         eventStartAtMs: input.eventStartAtMs as number | undefined,
         eventDurationMs: input.eventDurationMs as number | undefined,
@@ -329,9 +335,12 @@ export function createRewardService({ db, events, now = Date.now }: RewardServic
       if (!session.participant_id) {
         throw new BoothError('NOT_ELIGIBLE', 'The round was played without a participantId');
       }
-      const event = events.getActive();
-      if (session.event_id !== event.id) {
-        throw new BoothError('NOT_ELIGIBLE', 'The round does not belong to the active event');
+      if (session.event_id === null) {
+        throw new BoothError('NOT_ELIGIBLE', 'The round does not belong to an active event');
+      }
+      const event = events.getById(session.event_id);
+      if (event.status !== 'active') {
+        throw new BoothError('NOT_ELIGIBLE', 'The round does not belong to an active event');
       }
       if (selectParticipantClaim.get(event.id, session.participant_id)) {
         throw new BoothError('DUPLICATE_CLAIM', 'This participant already has a reward for this event');

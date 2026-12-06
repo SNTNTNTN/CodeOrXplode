@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_STRIKE_PENALTY_MS,
-  defaultBoothAdapter,
-  formatDurationMs,
   type BoothAdapter,
   type DifficultyLevel,
+  type EventSummary,
   type LeaderboardEntry,
-} from '../admin';
+} from '../admin/booth-contract';
+import { readEventIdFromLocation, writeEventIdToLocation } from '../admin/event-query';
+import { formatDurationMs } from '../admin/format-ms';
+import { defaultBoothAdapter } from '../admin/live-booth-adapter';
+import { useDevNavToggle } from '../admin/useDevNavToggle';
 import jetbrainsMonoWhite from '../spectator/assets/jetbrains-mono-white.svg';
 import { formatScoreSeconds } from './leaderboard-ranking';
 import './leaderboard.css';
@@ -17,29 +20,65 @@ export interface LeaderboardViewProps {
   readonly adapter?: BoothAdapter;
   readonly initialDifficulty?: DifficultyLevel;
   readonly initialEntries?: readonly LeaderboardEntry[];
+  readonly initialEventId?: string;
+  readonly embedded?: boolean;
 }
 
 export function LeaderboardView({
   adapter = defaultBoothAdapter,
   initialDifficulty,
   initialEntries,
+  initialEventId,
+  embedded = false,
 }: LeaderboardViewProps) {
+  const [selectedEventId, setSelectedEventId] = useState<string | undefined>(() =>
+    embedded ? initialEventId : (initialEventId ?? readEventIdFromLocation()),
+  );
+  const [events, setEvents] = useState<readonly EventSummary[]>([]);
+  const [currentEventId, setCurrentEventId] = useState<string | undefined>(undefined);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>(initialDifficulty ?? 'easy');
   const [strikePenaltyMs, setStrikePenaltyMs] = useState<number>(DEFAULT_STRIKE_PENALTY_MS);
   const [entries, setEntries] = useState<readonly LeaderboardEntry[]>(initialEntries ?? []);
   const [loading, setLoading] = useState(initialEntries === undefined);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showDevNav] = useDevNavToggle(false);
   const manualDifficultyRef = useRef<boolean>(initialDifficulty !== undefined);
 
+  useEffect(() => {
+    if (embedded) {
+      setSelectedEventId(initialEventId);
+    }
+  }, [embedded, initialEventId]);
+
+  const loadEvents = useCallback(async () => {
+    if (embedded) {
+      return;
+    }
+    try {
+      const result = await adapter.listPublicEvents();
+      setEvents(result.events);
+      setCurrentEventId(result.currentEventId);
+    } catch {
+      return;
+    }
+  }, [adapter, embedded]);
+
   const loadLeaderboard = useCallback(
-    async (targetDifficulty: DifficultyLevel, showSpinner: boolean) => {
+    async (
+      targetDifficulty: DifficultyLevel,
+      targetEventId: string | undefined,
+      showSpinner: boolean,
+    ) => {
       if (showSpinner) {
         setLoading(true);
       }
       setErrorMessage(null);
 
       try {
-        const rows = await adapter.getLeaderboard({ difficulty: targetDifficulty });
+        const rows = await adapter.getLeaderboard({
+          eventId: targetEventId,
+          difficulty: targetDifficulty,
+        });
         setEntries(rows);
       } catch (error: unknown) {
         setErrorMessage(error instanceof Error ? error.message : 'Failed to load leaderboard');
@@ -50,10 +89,16 @@ export function LeaderboardView({
     [adapter],
   );
 
+  const handleSelectEvent = useCallback((nextEventId: string) => {
+    setSelectedEventId(nextEventId);
+    writeEventIdToLocation(nextEventId);
+  }, []);
+
   useEffect(() => {
     let active = true;
+    void loadEvents();
     adapter
-      .getSettings()
+      .getSettings(selectedEventId)
       .then((settings) => {
         if (!active) {
           return;
@@ -68,7 +113,7 @@ export function LeaderboardView({
     return () => {
       active = false;
     };
-  }, [adapter]);
+  }, [adapter, loadEvents, selectedEventId]);
 
   useEffect(() => {
     let active = true;
@@ -78,7 +123,7 @@ export function LeaderboardView({
     setErrorMessage(null);
 
     adapter
-      .getLeaderboard({ difficulty })
+      .getLeaderboard({ eventId: selectedEventId, difficulty })
       .then((rows) => {
         if (active) {
           setEntries(rows);
@@ -94,73 +139,59 @@ export function LeaderboardView({
 
     const unsubscribe = adapter.subscribeSpectator(() => {
       if (active) {
-        void loadLeaderboard(difficulty, false);
+        void loadEvents();
+        void loadLeaderboard(difficulty, selectedEventId, false);
       }
-    });
+    }, selectedEventId);
 
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [adapter, difficulty, initialEntries, loadLeaderboard]);
+  }, [adapter, difficulty, initialEntries, loadEvents, loadLeaderboard, selectedEventId]);
 
   const podiumEntries = entries.slice(0, 3);
+  const displayedEventId = selectedEventId ?? currentEventId ?? events[0]?.eventId ?? '';
 
-  return (
-    <div className="leaderboard-shell">
-      <div className="jb-spectrum-bar" />
+  const difficultyFilters = (
+    <div className="leaderboard-filters" role="group" aria-label="Difficulty filter">
+      {DIFFICULTIES.map((level) => (
+        <button
+          key={level}
+          type="button"
+          className={`leaderboard-filter ${difficulty === level ? 'leaderboard-filter-active' : ''}`}
+          onClick={() => {
+            manualDifficultyRef.current = true;
+            setDifficulty(level);
+          }}
+        >
+          {level}
+        </button>
+      ))}
+    </div>
+  );
 
-      <header className="leaderboard-topbar">
-        <div className="leaderboard-brand">
-          <img src={jetbrainsMonoWhite} alt="JetBrains" className="leaderboard-logo" />
-          <span className="leaderboard-divider" aria-hidden="true" />
-          <h1>Solo Leaderboard</h1>
-        </div>
+  const bodyContent = (
+    <>
+      <div className="leaderboard-rule-note">
+        Defused rounds rank first · lower score wins (elapsed time + {formatScoreSeconds(strikePenaltyMs)} per strike)
+      </div>
 
-        <div className="leaderboard-header-actions">
-          {!import.meta.env.PROD && adapter.isMock ? (
-            <span className="leaderboard-mock-badge">DEV MOCK DATA</span>
-          ) : (
-            <span className="leaderboard-live-badge">LIVE</span>
-          )}
-          <div className="leaderboard-filters" role="group" aria-label="Difficulty filter">
-            {DIFFICULTIES.map((level) => (
-              <button
-                key={level}
-                type="button"
-                className={`leaderboard-filter ${difficulty === level ? 'leaderboard-filter-active' : ''}`}
-                onClick={() => {
-                  manualDifficultyRef.current = true;
-                  setDifficulty(level);
-                }}
-              >
-                {level}
-              </button>
-            ))}
+      {errorMessage ? (
+        <section className="leaderboard-card">
+          <div className="leaderboard-error" role="alert">
+            {errorMessage}
           </div>
-        </div>
-      </header>
-
-      <main className="leaderboard-container">
-        <div className="leaderboard-rule-note">
-          Defused rounds rank first · lower score wins (elapsed time + {formatScoreSeconds(strikePenaltyMs)} per strike)
-        </div>
-
-        {errorMessage ? (
-          <section className="leaderboard-card">
-            <div className="leaderboard-error" role="alert">
-              {errorMessage}
-            </div>
-          </section>
-        ) : loading ? (
-          <section className="leaderboard-card">
-            <p className="leaderboard-muted">Loading rankings...</p>
-          </section>
-        ) : entries.length === 0 ? (
-          <section className="leaderboard-card">
-            <p className="leaderboard-muted">No completed {difficulty} rounds yet.</p>
-          </section>
-        ) : (
+        </section>
+      ) : loading ? (
+        <section className="leaderboard-card">
+          <p className="leaderboard-muted">Loading rankings...</p>
+        </section>
+      ) : entries.length === 0 ? (
+        <section className="leaderboard-card">
+          <p className="leaderboard-muted">No completed {difficulty} rounds yet.</p>
+        </section>
+      ) : (
           <>
             <section className="leaderboard-podium" aria-label="Top standings summary">
               {podiumEntries.map((entry) => {
@@ -249,9 +280,59 @@ export function LeaderboardView({
                 </table>
               </div>
             </section>
-          </>
-        )}
-      </main>
+        </>
+      )}
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div className="leaderboard-embedded">
+        <div className="leaderboard-embedded-head">
+          <h2>Leaderboard</h2>
+          {difficultyFilters}
+        </div>
+        {bodyContent}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`leaderboard-shell ${showDevNav ? 'leaderboard-shell-with-nav' : ''}`}>
+      <div className="jb-spectrum-bar" />
+
+      <header className="leaderboard-topbar">
+        <div className="leaderboard-brand">
+          <img src={jetbrainsMonoWhite} alt="JetBrains" className="leaderboard-logo" />
+          <span className="leaderboard-divider" aria-hidden="true" />
+          <h1>Solo Leaderboard</h1>
+        </div>
+
+        <div className="leaderboard-header-actions">
+          {!import.meta.env.PROD && adapter.isMock ? (
+            <span className="leaderboard-mock-badge">DEV MOCK DATA</span>
+          ) : (
+            <span className="leaderboard-live-badge">LIVE</span>
+          )}
+          {events.length > 0 ? (
+            <select
+              className="leaderboard-event-select"
+              aria-label="Select event"
+              value={displayedEventId}
+              onChange={(event) => handleSelectEvent(event.target.value)}
+            >
+              {events.map((item) => (
+                <option key={item.eventId} value={item.eventId}>
+                  {item.status === 'closed' ? `${item.eventName} (archived)` : item.eventName}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {difficultyFilters}
+        </div>
+      </header>
+
+      <main className="leaderboard-container">{bodyContent}</main>
     </div>
   );
 }

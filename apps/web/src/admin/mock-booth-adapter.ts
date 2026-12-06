@@ -24,6 +24,7 @@ import {
   type SpectatorSnapshot,
 } from './booth-contract';
 import { rankLeaderboardEntries } from '../leaderboard/leaderboard-ranking';
+import { GAME_MODULE_IDS, moduleRegistry } from '../modules/registry';
 import { calculateRewardWindowStatus } from './rewards/reward-quota';
 import {
   validateEventSettings,
@@ -85,12 +86,11 @@ const TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
-const DEFAULT_CATALOG: readonly ModuleCatalogEntry[] = [
-  { moduleType: 'function-shooter', label: 'Function Shooter', productionReady: true },
-  { moduleType: 'product-pool', label: 'Product Pool', productionReady: true },
-  { moduleType: 'ide-inspection', label: 'IDE Inspection Quick Fix', productionReady: true },
-  { moduleType: 'test-module', label: 'Test Module (Dev Only)', productionReady: false },
-];
+const DEFAULT_CATALOG: readonly ModuleCatalogEntry[] = GAME_MODULE_IDS.map((moduleType) => ({
+  moduleType,
+  label: moduleRegistry[moduleType]?.label ?? moduleType,
+  productionReady: true,
+}));
 
 const INITIAL_BASE_TIME_MS = 1_796_480_000_000;
 
@@ -237,7 +237,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         eventName: 'CodeOrXplode',
         durationMs: 180_000,
         difficulty: 'normal',
-        activeModuleTypes: ['function-shooter', 'product-pool', 'ide-inspection'],
+        activeModuleTypes: [...GAME_MODULE_IDS],
         moduleCount: DEFAULT_MODULE_COUNT_BY_DIFFICULTY.normal,
         maxStrikes: 3,
         strikePenaltyMs: DEFAULT_STRIKE_PENALTY_MS,
@@ -422,12 +422,23 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     },
   ];
 
-  const listeners = new Set<SpectatorListener>();
+  const listeners = new Map<SpectatorListener, string | undefined>();
 
   function getCurrentEvent(): StoredEventRecord {
     const found = events.find((record) => record.summary.eventId === currentEventId);
     if (!found) {
       throw new Error(`Active event not found: ${currentEventId}`);
+    }
+    return found;
+  }
+
+  function getEventOrThrow(eventId?: string): StoredEventRecord {
+    if (!eventId) {
+      return getCurrentEvent();
+    }
+    const found = events.find((record) => record.summary.eventId === eventId);
+    if (!found) {
+      throw new Error(`Event not found: ${eventId}`);
     }
     return found;
   }
@@ -488,22 +499,24 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
     return query.limit !== undefined ? ranked.slice(0, query.limit) : ranked;
   }
 
-  function buildSpectatorSnapshot(requestedSessionId?: string): SpectatorSnapshot {
-    const current = getCurrentEvent();
-    const eventSessions = activeSessions.filter((session) => session.eventId === current.summary.eventId);
-    const selectedId = requestedSessionId ?? featuredSessionId;
+  function buildSpectatorSnapshot(requestedSessionId?: string, requestedEventId?: string): SpectatorSnapshot {
+    const target = getEventOrThrow(requestedEventId);
+    const eventSessions = activeSessions.filter((session) => session.eventId === target.summary.eventId);
+    const selectedId =
+      requestedSessionId ??
+      (target.summary.eventId === currentEventId ? featuredSessionId : undefined);
     const featured =
       eventSessions.find((session) => session.sessionId === selectedId) ??
       eventSessions[0] ??
       null;
     const currentTop =
-      buildLeaderboard({ eventId: current.summary.eventId, difficulty: current.settings.difficulty }).find(
+      buildLeaderboard({ eventId: target.summary.eventId, difficulty: target.settings.difficulty }).find(
         (entry) => entry.outcome === 'solved',
       ) ?? null;
 
     return {
-      eventId: current.summary.eventId,
-      eventName: current.settings.eventName,
+      eventId: target.summary.eventId,
+      eventName: target.settings.eventName,
       joinPath: PLAYER_PATHS.start,
       serverTimeMs: nowMs(),
       connectionState,
@@ -518,9 +531,8 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
   }
 
   function notifySpectators(): void {
-    const snapshot = buildSpectatorSnapshot();
-    for (const listener of listeners) {
-      listener(snapshot);
+    for (const [listener, listenerEventId] of listeners.entries()) {
+      listener(buildSpectatorSnapshot(undefined, listenerEventId));
     }
   }
 
@@ -547,7 +559,7 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         ...templateSettings,
         eventId: nextEventId,
         eventName: trimmedName,
-        activeModuleTypes: [...templateSettings.activeModuleTypes],
+        activeModuleTypes: [...GAME_MODULE_IDS],
       },
       rewardEventStartAtMs: createdAtMs,
       rewardEventDurationMs: 24 * 60 * 60 * 1000,
@@ -618,6 +630,13 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       return events.map((record) => ({ ...record.summary }));
     },
 
+    async listPublicEvents() {
+      return {
+        events: events.map((record) => ({ ...record.summary })),
+        currentEventId,
+      };
+    },
+
     async createEvent(eventName) {
       const current = getCurrentEvent();
       const created = createEventRecord(eventName, current.settings);
@@ -679,9 +698,9 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       return [...DEFAULT_CATALOG];
     },
 
-    async getSettings() {
-      const current = getCurrentEvent();
-      return { ...current.settings, activeModuleTypes: [...current.settings.activeModuleTypes] };
+    async getSettings(eventId?: string) {
+      const target = getEventOrThrow(eventId);
+      return { ...target.settings, activeModuleTypes: [...target.settings.activeModuleTypes] };
     },
 
     async updateSettings(patch) {
@@ -1062,9 +1081,9 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       return updated;
     },
 
-    async getEventStats(): Promise<EventStats> {
-      const current = getCurrentEvent();
-      const eventResults = results.filter((row) => row.eventId === current.summary.eventId);
+    async getEventStats(eventId?: string): Promise<EventStats> {
+      const target = getEventOrThrow(eventId);
+      const eventResults = results.filter((row) => row.eventId === target.summary.eventId);
       const solved = eventResults.filter((row) => row.outcome === 'solved');
       const failed = eventResults.filter((row) => row.outcome === 'failed');
       const participantCounts = new Map<string, number>();
@@ -1079,10 +1098,10 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
         solved.length > 0
           ? Math.round(solved.reduce((sum, row) => sum + row.elapsedMs, 0) / solved.length)
           : null;
-      const inventory = buildRewardInventory(current);
+      const inventory = buildRewardInventory(target);
 
       return {
-        eventId: current.summary.eventId,
+        eventId: target.summary.eventId,
         totalRounds: eventResults.length,
         solvedRounds: solved.length,
         failedRounds: failed.length,
@@ -1120,12 +1139,12 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       return [header, ...rows].join('\n');
     },
 
-    async getSpectatorSnapshot(sessionId) {
-      return buildSpectatorSnapshot(sessionId);
+    async getSpectatorSnapshot(sessionId, eventId) {
+      return buildSpectatorSnapshot(sessionId, eventId);
     },
 
-    subscribeSpectator(listener) {
-      listeners.add(listener);
+    subscribeSpectator(listener, eventId) {
+      listeners.set(listener, eventId);
       return () => {
         listeners.delete(listener);
       };
