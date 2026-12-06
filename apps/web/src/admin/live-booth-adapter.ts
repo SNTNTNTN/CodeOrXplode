@@ -21,6 +21,11 @@ import {
   type SpectatorSnapshot,
 } from './booth-contract';
 import { createMockBoothAdapter } from './mock-booth-adapter';
+import {
+  readStoredAdminToken,
+  writeStoredAdminToken,
+  type StoredAdminToken,
+} from './admin-session-storage';
 import { GAME_MODULE_IDS, moduleRegistry } from '../modules/registry';
 import {
   fetchLiveSpectatorSnapshot,
@@ -37,11 +42,6 @@ export interface LiveBoothAdapterOptions {
   readonly pollIntervalMs?: number;
   readonly storageKey?: string;
   readonly fetchImpl?: typeof fetch;
-}
-
-interface StoredAdminToken {
-  readonly token: string;
-  readonly expiresAtMs: number;
 }
 
 interface ServerErrorBody {
@@ -149,40 +149,6 @@ function mapServerLeaderboardEntry(raw: ServerLeaderboardEntry): LeaderboardEntr
   };
 }
 
-function readStoredToken(storageKey: string): StoredAdminToken | null {
-  try {
-    if (typeof window === 'undefined' || !window.sessionStorage) {
-      return null;
-    }
-    const raw = window.sessionStorage.getItem(storageKey);
-    if (!raw) {
-      return null;
-    }
-    const parsed = JSON.parse(raw) as Partial<StoredAdminToken>;
-    if (typeof parsed.token !== 'string' || typeof parsed.expiresAtMs !== 'number') {
-      return null;
-    }
-    return { token: parsed.token, expiresAtMs: parsed.expiresAtMs };
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredToken(storageKey: string, value: StoredAdminToken | null): void {
-  try {
-    if (typeof window === 'undefined' || !window.sessionStorage) {
-      return;
-    }
-    if (!value) {
-      window.sessionStorage.removeItem(storageKey);
-      return;
-    }
-    window.sessionStorage.setItem(storageKey, JSON.stringify(value));
-  } catch {
-    return;
-  }
-}
-
 async function readJsonSafe<T>(response: Response): Promise<T | null> {
   try {
     return (await response.json()) as T;
@@ -257,7 +223,7 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
     stop: (() => void) | null;
   }
 
-  let authToken: StoredAdminToken | null = readStoredToken(storageKey);
+  let authToken: StoredAdminToken | null = readStoredAdminToken(storageKey);
   let featuredSessionOverride: string | null | undefined = undefined;
   let selectedEventId: string | null = null;
   let cachedEvents: readonly EventSummary[] = [];
@@ -268,20 +234,24 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
   let latestSnapshot: SpectatorSnapshot | null = null;
   const channels = new Map<string, SpectatorChannel>();
 
+  function hasBrowserStorage(): boolean {
+    return typeof document !== 'undefined' || (typeof window !== 'undefined' && Boolean(window.sessionStorage));
+  }
+
   function activeToken(): StoredAdminToken | null {
-    if (!authToken) {
-      authToken = readStoredToken(storageKey);
+    if (hasBrowserStorage()) {
+      authToken = readStoredAdminToken(storageKey);
     }
     if (authToken && authToken.expiresAtMs <= Date.now()) {
       authToken = null;
-      writeStoredToken(storageKey, null);
+      writeStoredAdminToken(storageKey, null);
     }
     return authToken;
   }
 
   function clearToken(): void {
     authToken = null;
-    writeStoredToken(storageKey, null);
+    writeStoredAdminToken(storageKey, null);
   }
 
   function requireAdminHeaders(): Record<string, string> {
@@ -525,6 +495,23 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
       };
     },
 
+    async verifyAdminSession(): Promise<boolean> {
+      const current = activeToken();
+      if (!current) {
+        return false;
+      }
+      try {
+        const response = await requestResponse('/api/admin/settings', { method: 'GET' }, true);
+        if (response.status === 401) {
+          clearToken();
+          return false;
+        }
+        return response.ok;
+      } catch {
+        return false;
+      }
+    },
+
     async loginAdmin(password: string): Promise<AdminLoginResult> {
       const response = await fetchImpl(`${apiBaseUrl}/api/admin/login`, {
         method: 'POST',
@@ -541,7 +528,7 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
 
       if (response.ok && typeof body?.token === 'string' && typeof body.expiresAtMs === 'number') {
         authToken = { token: body.token, expiresAtMs: body.expiresAtMs };
-        writeStoredToken(storageKey, authToken);
+        writeStoredAdminToken(storageKey, authToken);
         return { ok: true, token: authToken.token, expiresAtMs: authToken.expiresAtMs };
       }
 

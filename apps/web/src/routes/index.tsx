@@ -5,6 +5,7 @@ import { HomePage } from './HomePage';
 import { JoinPage } from './JoinPage';
 import { LeaderboardPage } from './LeaderboardPage';
 import { LobbyPage } from './LobbyPage';
+import { NotFoundPage } from './NotFoundPage';
 import { PlayPage } from './PlayPage';
 import { SpectatorPage } from './SpectatorPage';
 
@@ -18,4 +19,5 @@ export const appRoutes: RouteObject[] = [
   { path: 'admin', element: <AdminPage /> },
   { path: 'leaderboard', element: <LeaderboardPage /> },
   { path: 'spectator', element: <SpectatorPage /> },
+  { path: '*', element: <NotFoundPage /> },
 ];
