@@ -43,6 +43,7 @@ export function GameScreen({
     pendingModuleIds,
     attempts,
     offlineResult,
+    offlineCode,
     offlineSyncStatus,
     offlineSyncError,
     retryOfflineSync,
@@ -94,6 +95,7 @@ export function GameScreen({
           view={view}
           mode={mode}
           offlineResult={offlineResult}
+          offlineCode={offlineCode}
           offlineSyncStatus={offlineSyncStatus}
           offlineSyncError={offlineSyncError}
           onRetryOfflineSync={retryOfflineSync}

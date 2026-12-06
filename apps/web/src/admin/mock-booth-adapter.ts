@@ -1094,6 +1094,21 @@ export function createMockBoothAdapter(options: MockBoothOptions = {}): BoothAda
       return updated;
     },
 
+    async importSessionResult(rawPayload) {
+      if (!rawPayload.trim().startsWith('cxo')) {
+        throw new Error('This is not a CodeOrXplode round result code');
+      }
+      return {
+        sessionId: 'mock-session',
+        playerName: 'Mock player',
+        status: 'solved',
+        strikes: 0,
+        scoreMs: 60_000,
+        solvedCount: 3,
+        totalCount: 3,
+      };
+    },
+
     async rejectOfflineResult(importId, reason) {
       const target = offlineImports.find((entry) => entry.importId === importId);
       if (!target) {

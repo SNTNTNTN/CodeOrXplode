@@ -6,6 +6,7 @@ import {
 } from '../../offline/index.js';
 import { PLAYER_PATHS } from '../player-paths.js';
 import { formatRemainingTime, type GameRoundView, type RoundMode } from '../round/game-round.js';
+import { OfflineResultQr } from './OfflineResultQr.js';
 
 const FAILURE_MESSAGES: Readonly<Record<'expired' | 'max-strikes', string>> = {
   expired: 'The timer ran out.',
@@ -16,6 +17,7 @@ export interface RoundResultProps {
   readonly view: GameRoundView;
   readonly mode: RoundMode;
   readonly offlineResult: OfflineResultExport | null;
+  readonly offlineCode?: string | null;
   readonly offlineSyncStatus?: OfflineResultSyncStatus;
   readonly offlineSyncError?: string | null;
   readonly onRetryOfflineSync?: () => void;
@@ -27,6 +29,7 @@ function ResultRecording({
   mode,
   view,
   offlineResult,
+  offlineCode,
   offlineSyncStatus = 'pending',
   offlineSyncError = null,
   onRetryOfflineSync,
@@ -36,10 +39,16 @@ function ResultRecording({
     return <p className="game-result-note">Practice round. This result is not recorded.</p>;
   }
   if (mode === 'online') {
+    if (offlineCode !== undefined) {
+      return <OfflineResultQr code={offlineCode} />;
+    }
     return (
-      <p className="game-result-note">
-        {view.awaitingConfirmation ? 'Waiting for the server to confirm the result…' : 'Result saved on the booth server.'}
-      </p>
+      <>
+        {resultError ? <p role="alert" className="game-result-note" data-tone="danger">The offline moves could not be synced: {resultError}</p> : null}
+        <p className="game-result-note">
+          {view.awaitingConfirmation ? 'Waiting for the server to confirm the result…' : 'Result saved on the booth server.'}
+        </p>
+      </>
     );
   }
   if (resultError) {
@@ -76,6 +85,7 @@ export function RoundResult({
   view,
   mode,
   offlineResult,
+  offlineCode,
   offlineSyncStatus,
   offlineSyncError,
   onRetryOfflineSync,
@@ -102,6 +112,7 @@ export function RoundResult({
         mode={mode}
         view={view}
         offlineResult={offlineResult}
+        offlineCode={offlineCode}
         offlineSyncStatus={offlineSyncStatus}
         offlineSyncError={offlineSyncError}
         onRetryOfflineSync={onRetryOfflineSync}

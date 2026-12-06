@@ -17,6 +17,7 @@ import {
   type RewardInventorySummary,
   type RewardItem,
   type RewardPolicyUpdate,
+  type SessionResultImport,
   type SpectatorListener,
   type SpectatorSnapshot,
 } from './booth-contract';
@@ -79,6 +80,16 @@ interface ServerLeaderboardEntry {
   readonly scoreMs: number;
   readonly source: 'online' | 'offline-qr';
   readonly completedAtMs: number;
+}
+
+interface ServerImportedSession {
+  readonly sessionId: string;
+  readonly nickname: string;
+  readonly status: string;
+  readonly strikes: number;
+  readonly scoreMs: number | null;
+  readonly solvedModuleIds: readonly string[];
+  readonly modules: readonly { readonly moduleId: string }[];
 }
 
 interface ServerOfflineResult {
@@ -863,6 +874,28 @@ export function createLiveBoothAdapter(options: LiveBoothAdapterOptions = {}): B
         true,
       );
       return mapServerOfflineResult(payload.result, currentEventId);
+    },
+
+    async importSessionResult(rawPayload: string): Promise<SessionResultImport> {
+      const payload = await requestJson<{ session: ServerImportedSession }>(
+        '/api/admin/sessions/offline-import',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ payload: rawPayload }),
+        },
+        true,
+      );
+      const { session } = payload;
+      return {
+        sessionId: session.sessionId,
+        playerName: session.nickname,
+        status: session.status,
+        strikes: session.strikes,
+        scoreMs: session.scoreMs,
+        solvedCount: session.solvedModuleIds.length,
+        totalCount: new Set(session.modules.map((module) => module.moduleId)).size,
+      };
     },
 
     async rejectOfflineResult(importId: string, reason: string): Promise<OfflineResultImport> {
