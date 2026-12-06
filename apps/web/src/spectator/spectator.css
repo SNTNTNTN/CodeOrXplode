@@ -1,4 +1,4 @@
-@import './jetbrains-brand.css';
+@import '../theme/jetbrains-brand.css';
 
 @keyframes jbCubeStrikeShake {
   0%,
@@ -65,7 +65,7 @@
 .spectator-shell {
   --stage-accent: #087cfa;
   --stage-timer-color: #ffffff;
-  --rule-color: #24242a;
+  --rule-color: var(--jb-rule);
   --font-editorial: var(--jb-font-display);
   --font-tabular: var(--jb-font-mono);
   --cube-size: clamp(320px, 47vh, 510px);
@@ -290,7 +290,7 @@
   margin: 0;
   font-size: clamp(1rem, 1.32vw, 1.42rem);
   font-weight: 500;
-  color: #a6a9b5;
+  color: var(--jb-text-subtle);
   letter-spacing: -0.005em;
 }
 
@@ -481,7 +481,7 @@
   font-size: clamp(0.78rem, 0.95vw, 0.95rem);
   font-weight: 700;
   letter-spacing: 0.1em;
-  color: #8f93a1;
+  color: var(--jb-text-label);
   text-transform: uppercase;
 }
 
@@ -579,7 +579,7 @@
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.1em;
-  color: #8f93a1;
+  color: var(--jb-text-label);
 }
 
 .spectator-strike-dots {
@@ -685,7 +685,7 @@
   margin: 0;
   font-size: clamp(1rem, 1.25vw, 1.3rem);
   line-height: 1.4;
-  color: #a6a9b5;
+  color: var(--jb-text-subtle);
   max-width: 34ch;
 }
 

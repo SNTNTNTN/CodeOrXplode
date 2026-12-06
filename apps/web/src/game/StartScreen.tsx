@@ -1,49 +1,56 @@
-import { PlayerScreen, THEME } from '@codeorxplode/ui';
 import { Link } from 'react-router';
+import jetbrainsMonoWhite from '../spectator/assets/jetbrains-mono-white.svg';
 import { PLAYER_PATHS } from './player-paths.js';
+import './start-screen.css';
 
-const STEPS = ['Pick a nickname', 'Choose Solo or Duo', 'Get ready and defuse'] as const;
-
-const linkButtonStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minHeight: 44,
-  minWidth: 44,
-  padding: '10px 16px',
-  borderRadius: 8,
-  fontWeight: 600,
-  textDecoration: 'none',
-} as const;
+const STEPS = ['Pick a nickname', 'Get ready', 'Defuse all modules before time runs out'] as const;
 
 export function StartScreen() {
   return (
-    <PlayerScreen>
-      <section
-        aria-labelledby="start-title"
-        style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16, borderRadius: 12, background: THEME.surface, border: `1px solid ${THEME.border}` }}
-      >
-        <p style={{ margin: 0, fontFamily: THEME.fontMono, color: THEME.textMuted, fontSize: 14 }}>
-          <span style={{ color: THEME.warning }}>⚠</span> device.kt — 1 critical problem
-        </p>
-        <h1 id="start-title" style={{ margin: 0, fontFamily: THEME.fontMono, fontSize: 32, lineHeight: 1.15 }}>
-          Code<span style={{ color: THEME.danger }}>Or</span>Xplode
-        </h1>
-        <p style={{ margin: 0, color: THEME.textMuted }}>
-          Stabilize the device before the timer runs out. Play alone or with a partner reading the manual.
-        </p>
-        <ol style={{ margin: 0, paddingLeft: 24, display: 'grid', gap: 4, fontFamily: THEME.fontMono, fontSize: 15 }}>
-          {STEPS.map((step) => <li key={step}>{step}</li>)}
-        </ol>
-      </section>
-      <nav aria-label="Start" style={{ display: 'grid', gap: 12 }}>
-        <Link to={PLAYER_PATHS.setup} style={{ ...linkButtonStyle, background: THEME.accent, color: THEME.accentText }}>
-          Start playing
-        </Link>
-        <Link to={PLAYER_PATHS.join} style={{ ...linkButtonStyle, border: `1px solid ${THEME.border}`, color: THEME.text }}>
-          I have a join code
-        </Link>
-      </nav>
-    </PlayerScreen>
+    <div className="start-screen">
+      <div className="jb-spectrum-bar" />
+      <header className="start-screen-header">
+        <img src={jetbrainsMonoWhite} alt="JetBrains" className="start-screen-logo" />
+        <span className="start-screen-rule-v" aria-hidden="true" />
+        <span className="start-screen-title">BoothBait</span>
+      </header>
+
+      <div className="start-screen-column">
+        <section className="start-screen-section start-screen-hero" aria-labelledby="start-title">
+          <p className="start-screen-label">
+            <span className="start-screen-warning" aria-hidden="true">⚠</span> device.kt — 1 critical problem
+          </p>
+          <h1 id="start-title" className="start-screen-headline">
+            Can you defuse the bomb?
+          </h1>
+          <p className="start-screen-subline">Beat the clock on your phone · ~90s challenge · Win JetBrains swag</p>
+          <p className="start-screen-timer" aria-label="90 second challenge">
+            <span aria-hidden="true">
+              01<span className="start-screen-timer-colon">:</span>30
+            </span>
+          </p>
+        </section>
+
+        <section className="start-screen-section" aria-labelledby="start-steps-title">
+          <h2 id="start-steps-title" className="start-screen-label">
+            How it works
+          </h2>
+          <ol className="start-screen-steps">
+            {STEPS.map((step, index) => (
+              <li key={step} className="start-screen-step">
+                <span className="start-screen-step-number">{String(index + 1).padStart(2, '0')}</span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <nav aria-label="Start" className="start-screen-section start-screen-actions">
+          <Link to={PLAYER_PATHS.setup} className="start-screen-button">
+            Start playing
+          </Link>
+        </nav>
+      </div>
+    </div>
   );
 }
