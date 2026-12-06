@@ -36,12 +36,6 @@
   }
 }
 
-@keyframes gameTimerWarning {
-  50% {
-    opacity: 0.45;
-  }
-}
-
 .game-status {
   display: flex;
   flex-wrap: wrap;
@@ -76,18 +70,6 @@
   display: flex;
   flex-direction: column;
   gap: clamp(12px, 2.4dvh, 20px);
-}
-
-.game-hud-timer-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.game-hud-timer[data-low='true'] {
-  color: var(--jb-red);
-  animation: gameTimerWarning 1s steps(1) infinite;
 }
 
 .game-hud-stats {
@@ -195,6 +177,18 @@
   line-height: 1.1;
   letter-spacing: -0.02em;
   text-transform: uppercase;
+}
+
+.game-module-timer {
+  margin-left: auto;
+  font-family: var(--jb-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--jb-red);
+  text-shadow: 0 0 8px rgb(255 2 29 / 55%);
+  white-space: nowrap;
 }
 
 .game-module-solved {

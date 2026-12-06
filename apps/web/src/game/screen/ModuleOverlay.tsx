@@ -1,5 +1,6 @@
 import type { StateValue } from '@codeorxplode/game-engine';
 import { moduleRegistry, type ModuleAttempt } from '../../modules/registry.js';
+import { formatRemainingTime } from '../round/game-round.js';
 import { formatModuleLabel } from '../../scene/scene-layout.js';
 
 export interface ModuleOverlayProps {
@@ -32,6 +33,11 @@ export function ModuleOverlay({
       <header className="game-module-head">
         <h2 className="game-module-title">{label}</h2>
         {solved ? <span className="game-module-solved">✓ Solved</span> : null}
+        {remainingMs !== undefined ? (
+          <time className="game-module-timer" aria-label={`Time remaining ${formatRemainingTime(remainingMs)}`}>
+            {formatRemainingTime(remainingMs)}
+          </time>
+        ) : null}
       </header>
       {ModuleView && publicState !== undefined ? (
         <ModuleView
