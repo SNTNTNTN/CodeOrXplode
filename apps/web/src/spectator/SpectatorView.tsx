@@ -6,7 +6,6 @@ import {
   defaultBoothAdapter,
   readEventIdFromLocation,
   useDevNavToggle,
-  writeEventIdToLocation,
   type BoothAdapter,
   type DifficultyLevel,
   type DraftEventSettings,
@@ -235,7 +234,7 @@ export function SpectatorView({
   initialDifficulty,
   initialEventId,
 }: SpectatorViewProps) {
-  const [selectedEventId, setSelectedEventId] = useState<string | undefined>(
+  const [selectedEventId] = useState<string | undefined>(
     () => initialEventId ?? readEventIdFromLocation(),
   );
   const [events, setEvents] = useState<readonly EventSummary[]>([]);
@@ -316,14 +315,6 @@ export function SpectatorView({
     },
     [adapter],
   );
-
-  const handleSelectEvent = useCallback((nextEventId: string) => {
-    setSelectedEventId(nextEventId);
-    setEventSettings(null);
-    setSnapshot(null);
-    setStats(null);
-    writeEventIdToLocation(nextEventId);
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -621,22 +612,7 @@ export function SpectatorView({
         <div className="spectator-brand">
           <img src={jetbrainsMonoWhite} alt="JetBrains" className="spectator-logo" />
           <span className="spectator-rule-v" aria-hidden="true" />
-          {events.length > 0 ? (
-            <select
-              className="spectator-event-select"
-              aria-label="Select event"
-              value={displayedEventId}
-              onChange={(event) => handleSelectEvent(event.target.value)}
-            >
-              {events.map((item) => (
-                <option key={item.eventId} value={item.eventId}>
-                  {item.status === 'closed' ? `${item.eventName} (archived)` : item.eventName}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span className="spectator-title">{displayedEventName}</span>
-          )}
+          <span className="spectator-title">{displayedEventName}</span>
         </div>
 
         <div className="spectator-topbar-meta">

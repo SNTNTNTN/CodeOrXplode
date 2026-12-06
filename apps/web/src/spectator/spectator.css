@@ -174,35 +174,6 @@
   text-overflow: ellipsis;
 }
 
-.spectator-event-select {
-  appearance: auto;
-  max-width: clamp(180px, 26vw, 340px);
-  padding: 0.25rem 0.55rem;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #e6e7ec;
-  font-family: var(--font-editorial);
-  font-size: clamp(0.95rem, 1.15vw, 1.15rem);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
-
-.spectator-event-select:hover,
-.spectator-event-select:focus-visible {
-  border-color: rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.06);
-  outline: none;
-}
-
-.spectator-event-select option,
-.spectator-event-select optgroup {
-  background: #111215;
-  color: #e6e7ec;
-}
-
 .spectator-topbar-meta {
   display: flex;
   align-items: center;
