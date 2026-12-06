@@ -1,8 +1,8 @@
 # Product Pool
 
-Read the engineering prompt and pot the ball labeled with the matching JetBrains product. Each puzzle has a white JB cue ball, four or five product balls, and six pockets. Potting any wrong product costs one strike for the shot. Potting the right product solves the module. A shot with no product potted is neutral, and a scratched cue ball returns at a clear position.
+Read the engineering prompt and pot the ball showing the matching JetBrains product logo (TeamCity shows TC). Each puzzle has a plain white cue ball, four or five product balls, and six pockets. Potting any wrong product costs one strike for the shot. Potting the right product solves the module. A shot with no product potted is neutral, and a scratched cue ball returns at a clear position.
 
-Start a drag on JB and pull in the opposite direction of the shot. A longer pull increases power. Release near JB to cancel. The preview sweeps at two ball radii, displays a dashed path to first contact, and shows a ghost ball and a neutral direction arrow. The line includes one cushion reflection when the cue has a clear path to a wall.
+Start a drag on the cue ball and pull in the opposite direction of the shot. A longer pull increases power. Release near the cue ball to cancel. The preview sweeps at two ball radii, displays a dashed path to first contact, and shows a ghost ball and a neutral direction arrow. The line includes one cushion reflection when the cue has a clear path to a wall.
 
 ## Run the practice round
 
