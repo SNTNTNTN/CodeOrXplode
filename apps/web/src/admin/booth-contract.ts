@@ -242,6 +242,11 @@ export interface SpectatorSnapshot {
   readonly topRecord: LeaderboardEntry | null;
 }
 
+export interface PublicEventsResult {
+  readonly events: readonly EventSummary[];
+  readonly currentEventId: string;
+}
+
 export interface BoothApiError {
   readonly code: string;
   readonly message: string;
@@ -256,11 +261,12 @@ export interface BoothAdapter {
   loginAdmin(password: string): Promise<AdminLoginResult>;
   logoutAdmin(): Promise<void>;
   listEvents(): Promise<readonly EventSummary[]>;
+  listPublicEvents(): Promise<PublicEventsResult>;
   createEvent(eventName: string): Promise<DraftEventSettings>;
   selectEvent(eventId: string): Promise<DraftEventSettings>;
   closeEvent(eventId: string): Promise<void>;
   getModuleCatalog(): Promise<readonly ModuleCatalogEntry[]>;
-  getSettings(): Promise<DraftEventSettings>;
+  getSettings(eventId?: string): Promise<DraftEventSettings>;
   updateSettings(patch: Partial<Omit<DraftEventSettings, 'eventId'>>): Promise<DraftEventSettings>;
   startRound(playerName?: string): Promise<SpectatorSessionSummary>;
   resetSession(sessionId: string): Promise<void>;
@@ -277,8 +283,8 @@ export interface BoothAdapter {
   importOfflineResult(rawPayload: string): Promise<OfflineResultImport>;
   approveOfflineResult(importId: string): Promise<OfflineResultImport>;
   rejectOfflineResult(importId: string, reason: string): Promise<OfflineResultImport>;
-  getEventStats(): Promise<EventStats>;
+  getEventStats(eventId?: string): Promise<EventStats>;
   exportStatsCsv(): Promise<string>;
-  getSpectatorSnapshot(sessionId?: string): Promise<SpectatorSnapshot>;
-  subscribeSpectator(listener: SpectatorListener): () => void;
+  getSpectatorSnapshot(sessionId?: string, eventId?: string): Promise<SpectatorSnapshot>;
+  subscribeSpectator(listener: SpectatorListener, eventId?: string): () => void;
 }

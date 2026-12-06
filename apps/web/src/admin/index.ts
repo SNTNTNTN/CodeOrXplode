@@ -30,6 +30,7 @@ export type {
   NewRewardInput,
   OfflineResultImport,
   OfflineResultStatus,
+  PublicEventsResult,
   PublicFunctionShooterShot,
   ResultSource,
   RewardAvailability,
@@ -45,6 +46,13 @@ export type {
   SpectatorSessionSummary,
   SpectatorSnapshot,
 } from './booth-contract';
+export {
+  buildLeaderboardEventPath,
+  buildSpectatorEventPath,
+  readEventIdFromLocation,
+  writeEventIdToLocation,
+} from './event-query';
+export { useDevNavToggle } from './useDevNavToggle';
 export { formatCountdownMs, formatDurationMs } from './format-ms';
 export {
   createLiveBoothAdapter,

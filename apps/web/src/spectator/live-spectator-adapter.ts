@@ -9,6 +9,7 @@ import type {
 
 export interface ServerSpectatorSession {
   readonly sessionId: string;
+  readonly eventId?: string | null;
   readonly nickname: string;
   readonly difficulty: string;
   readonly status: 'waiting' | 'playing' | 'solved' | 'failed' | 'abandoned';
@@ -179,8 +180,12 @@ export async function fetchLiveSpectatorSnapshot(
   const baseUrl = options.apiBaseUrl ?? '';
   const eventId = options.eventId ?? 'live-server';
   const eventName = options.eventName ?? 'Code or Explode';
+  const eventQuery =
+    options.eventId && options.eventId !== 'live-server'
+      ? `?eventId=${encodeURIComponent(options.eventId)}`
+      : '';
 
-  const response = await fetcher(`${baseUrl}/api/spectator/sessions`);
+  const response = await fetcher(`${baseUrl}/api/spectator/sessions${eventQuery}`);
   if (!response.ok) {
     throw new Error(`Spectator feed returned HTTP ${response.status}`);
   }
@@ -188,7 +193,7 @@ export async function fetchLiveSpectatorSnapshot(
   const payload = (await response.json()) as { sessions?: readonly ServerSpectatorSession[] };
   const rawSessions = payload.sessions ?? [];
   const serverTimeMs = resolveServerTimeMs(rawSessions);
-  const sessions = rawSessions.map((session) => mapServerSessionToSummary(session, eventId));
+  const sessions = rawSessions.map((session) => mapServerSessionToSummary(session, session.eventId ?? eventId));
   const featured =
     options.selectedSessionId === null
       ? null

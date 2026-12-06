@@ -2,11 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_MODULE_COUNT_BY_DIFFICULTY,
   DEFAULT_STRIKE_PENALTY_MS,
+  buildLeaderboardEventPath,
   defaultBoothAdapter,
+  readEventIdFromLocation,
+  useDevNavToggle,
+  writeEventIdToLocation,
   type BoothAdapter,
   type DifficultyLevel,
   type DraftEventSettings,
   type EventStats,
+  type EventSummary,
   type LeaderboardEntry,
   type SpectatorModuleEvent,
   type SpectatorSessionSummary,
@@ -219,6 +224,7 @@ export interface SpectatorViewProps {
   readonly initialSnapshot?: SpectatorSnapshot;
   readonly initialEntries?: readonly LeaderboardEntry[];
   readonly initialDifficulty?: DifficultyLevel;
+  readonly initialEventId?: string;
 }
 
 export function SpectatorView({
@@ -226,7 +232,12 @@ export function SpectatorView({
   initialSnapshot,
   initialEntries,
   initialDifficulty,
+  initialEventId,
 }: SpectatorViewProps) {
+  const [selectedEventId, setSelectedEventId] = useState<string | undefined>(
+    () => initialEventId ?? readEventIdFromLocation(),
+  );
+  const [events, setEvents] = useState<readonly EventSummary[]>([]);
   const [snapshot, setSnapshot] = useState<SpectatorSnapshot | null>(initialSnapshot ?? null);
   const [eventSettings, setEventSettings] = useState<DraftEventSettings | null>(null);
   const [entries, setEntries] = useState<readonly LeaderboardEntry[]>(initialEntries ?? []);
@@ -242,7 +253,7 @@ export function SpectatorView({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [attractIndex, setAttractIndex] = useState<number>(0);
   const [feedIndex, setFeedIndex] = useState<number>(0);
-  const [showDevNav, setShowDevNav] = useState<boolean>(false);
+  const [showDevNav] = useDevNavToggle(false);
   const [strikeFlash, setStrikeFlash] = useState<StrikeFlashState | null>(null);
 
   const lastStrikeTrackerRef = useRef<{ sessionId: string; strikes: number } | null>(null);
@@ -251,22 +262,35 @@ export function SpectatorView({
 
   const activeDifficulty: DifficultyLevel = initialDifficulty ?? eventSettings?.difficulty ?? 'easy';
 
-  const loadSettings = useCallback(async () => {
+  const loadEvents = useCallback(async () => {
     try {
-      const nextSettings = await adapter.getSettings();
-      setEventSettings(nextSettings);
+      const result = await adapter.listPublicEvents();
+      setEvents(result.events);
     } catch {
       return;
     }
   }, [adapter]);
 
+  const loadSettings = useCallback(
+    async (targetEventId?: string) => {
+      try {
+        const nextSettings = await adapter.getSettings(targetEventId);
+        setEventSettings(nextSettings);
+      } catch {
+        return;
+      }
+    },
+    [adapter],
+  );
+
   const loadLeaderboard = useCallback(
-    async (targetDifficulty: DifficultyLevel, showSpinner: boolean) => {
+    async (targetDifficulty: DifficultyLevel, targetEventId: string | undefined, showSpinner: boolean) => {
       if (showSpinner) {
         setLoadingBoard(true);
       }
       try {
         const rows = await adapter.getLeaderboard({
+          eventId: targetEventId,
           difficulty: targetDifficulty,
           limit: LEADERBOARD_LIMIT,
         });
@@ -280,14 +304,25 @@ export function SpectatorView({
     [adapter],
   );
 
-  const loadStats = useCallback(async () => {
-    try {
-      const nextStats = await adapter.getEventStats();
-      setStats(nextStats);
-    } catch {
-      setStats(null);
-    }
-  }, [adapter]);
+  const loadStats = useCallback(
+    async (targetEventId?: string) => {
+      try {
+        const nextStats = await adapter.getEventStats(targetEventId);
+        setStats(nextStats);
+      } catch {
+        setStats(null);
+      }
+    },
+    [adapter],
+  );
+
+  const handleSelectEvent = useCallback((nextEventId: string) => {
+    setSelectedEventId(nextEventId);
+    setEventSettings(null);
+    setSnapshot(null);
+    setStats(null);
+    writeEventIdToLocation(nextEventId);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -302,7 +337,7 @@ export function SpectatorView({
     };
 
     adapter
-      .getSpectatorSnapshot()
+      .getSpectatorSnapshot(undefined, selectedEventId)
       .then((next) => {
         if (active) {
           applySnapshot(next);
@@ -314,24 +349,35 @@ export function SpectatorView({
         }
       });
 
-    void loadSettings();
-    void loadLeaderboard(activeDifficulty, initialEntries === undefined);
-    void loadStats();
+    void loadEvents();
+    void loadSettings(selectedEventId);
+    void loadLeaderboard(activeDifficulty, selectedEventId, initialEntries === undefined);
+    void loadStats(selectedEventId);
 
     const unsubscribe = adapter.subscribeSpectator((next) => {
       if (active) {
         applySnapshot(next);
-        void loadSettings();
-        void loadLeaderboard(activeDifficulty, false);
-        void loadStats();
+        void loadEvents();
+        void loadSettings(selectedEventId);
+        void loadLeaderboard(activeDifficulty, selectedEventId, false);
+        void loadStats(selectedEventId);
       }
-    });
+    }, selectedEventId);
 
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [adapter, activeDifficulty, initialEntries, loadLeaderboard, loadSettings, loadStats]);
+  }, [
+    adapter,
+    activeDifficulty,
+    initialEntries,
+    loadEvents,
+    loadLeaderboard,
+    loadSettings,
+    loadStats,
+    selectedEventId,
+  ]);
 
   const previewEmpty = useMemo(
     () => !import.meta.env.PROD && adapter.isMock && resolvePreviewEmpty(),
@@ -456,32 +502,6 @@ export function SpectatorView({
     };
   }, []);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) {
-        return;
-      }
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (event.key.toLowerCase() === 'n') {
-        setShowDevNav((current) => !current);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
-
   const isStale =
     effectiveSnapshot !== null &&
     (effectiveSnapshot.connectionState !== 'live' ||
@@ -489,13 +509,22 @@ export function SpectatorView({
         lastReceivedAtMs !== null &&
         isSnapshotStale(lastReceivedAtMs, nowMs, DEFAULT_STALE_THRESHOLD_MS)));
 
-  const statusLabel = errorMessage
-    ? 'OFFLINE'
-    : isStale
-      ? effectiveSnapshot?.connectionState === 'offline'
-        ? 'OFFLINE'
-        : 'STALE'
-      : 'LIVE';
+  const displayedEventId =
+    selectedEventId ?? eventSettings?.eventId ?? snapshot?.eventId ?? events[0]?.eventId ?? '';
+  const selectedEventSummary = events.find((item) => item.eventId === displayedEventId) ?? null;
+  const isEventClosed = selectedEventSummary?.status === 'closed';
+  const displayedEventName =
+    eventSettings?.eventName ?? selectedEventSummary?.eventName ?? snapshot?.eventName ?? 'Code or Explode';
+
+  const statusLabel = isEventClosed
+    ? 'FINISHED'
+    : errorMessage
+      ? 'OFFLINE'
+      : isStale
+        ? effectiveSnapshot?.connectionState === 'offline'
+          ? 'OFFLINE'
+          : 'STALE'
+        : 'LIVE';
 
   const activePlayerCount = effectiveSnapshot?.activeSessions.length ?? 0;
   const joinPath = effectiveSnapshot?.joinPath ?? '/play';
@@ -511,27 +540,34 @@ export function SpectatorView({
     eventSettings?.moduleCount ?? DEFAULT_MODULE_COUNT_BY_DIFFICULTY[activeDifficulty];
   const durationSeconds = Math.round(configuredDurationMs / 1000);
   const targetPace = formatSpectatorTimerWithCentiseconds(configuredDurationMs);
-  const bombMode = deriveBombMode(featuredSession, remainingMs, strikeFlash !== null);
+  const bombMode: BombVisualMode = isEventClosed
+    ? 'idle'
+    : deriveBombMode(featuredSession, remainingMs, strikeFlash !== null);
   const liveTimerParts = formatSpectatorTimerWithCentiseconds(remainingMs);
-  const cubeTimerText = isPlaying
-    ? formatSpectatorTimer(remainingMs)
-    : featuredSession?.status === 'solved'
-      ? 'SAFE'
-      : featuredSession?.status === 'failed'
-        ? '00:00'
-        : effectiveSnapshot?.topRecord
-          ? formatSpectatorTimer(effectiveSnapshot.topRecord.scoreMs)
-          : targetPace.main;
-
   const topRecord =
     effectiveSnapshot?.topRecord ??
     effectiveEntries.find((entry) => entry.outcome === 'solved') ??
     null;
+  const cubeTimerText = isEventClosed
+    ? topRecord
+      ? formatSpectatorTimer(topRecord.scoreMs)
+      : 'ENDED'
+    : isPlaying
+      ? formatSpectatorTimer(remainingMs)
+      : featuredSession?.status === 'solved'
+        ? 'SAFE'
+        : featuredSession?.status === 'failed'
+          ? '00:00'
+          : effectiveSnapshot?.topRecord
+            ? formatSpectatorTimer(effectiveSnapshot.topRecord.scoreMs)
+            : targetPace.main;
+
   const hasAnyCompletedRuns =
     (effectiveStats !== null && effectiveStats.totalRounds > 0) ||
     topRecord !== null ||
     effectiveEntries.length > 0;
   const isPreFirstRun =
+    !isEventClosed &&
     !isPlaying &&
     featuredSession?.status !== 'solved' &&
     featuredSession?.status !== 'failed' &&
@@ -584,23 +620,42 @@ export function SpectatorView({
         <div className="spectator-brand">
           <img src={jetbrainsMonoWhite} alt="JetBrains" className="spectator-logo" />
           <span className="spectator-rule-v" aria-hidden="true" />
-          <span className="spectator-title">{snapshot?.eventName ?? 'Code or Explode'}</span>
+          {events.length > 0 ? (
+            <select
+              className="spectator-event-select"
+              aria-label="Select event"
+              value={displayedEventId}
+              onChange={(event) => handleSelectEvent(event.target.value)}
+            >
+              {events.map((item) => (
+                <option key={item.eventId} value={item.eventId}>
+                  {item.status === 'closed' ? `${item.eventName} (archived)` : item.eventName}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="spectator-title">{displayedEventName}</span>
+          )}
         </div>
 
         <div className="spectator-topbar-meta">
           <span
             className={`spectator-live-indicator ${
-              errorMessage || isStale ? 'is-degraded' : 'is-live'
+              isEventClosed ? 'is-closed' : errorMessage || isStale ? 'is-degraded' : 'is-live'
             }`}
           >
             <span className="spectator-live-dot" aria-hidden="true" />
             <span>{statusLabel}</span>
           </span>
-          <span className="spectator-rule-v" aria-hidden="true" />
-          <span className="spectator-top-stat">
-            <strong>{activePlayerCount}</strong>
-            <span className="spectator-top-stat-label">PLAYING NOW</span>
-          </span>
+          {!isEventClosed ? (
+            <>
+              <span className="spectator-rule-v" aria-hidden="true" />
+              <span className="spectator-top-stat">
+                <strong>{activePlayerCount}</strong>
+                <span className="spectator-top-stat-label">PLAYING NOW</span>
+              </span>
+            </>
+          ) : null}
           {defusalRatePercent !== null ? (
             <>
               <span className="spectator-rule-v" aria-hidden="true" />
@@ -617,7 +672,7 @@ export function SpectatorView({
         <div className="spectator-alert-banner" role="alert">
           Disconnected — {errorMessage}
         </div>
-      ) : isStale && effectiveSnapshot ? (
+      ) : isStale && effectiveSnapshot && !isEventClosed ? (
         <div className="spectator-alert-banner" role="status">
           Display is {statusLabel} — showing last known standings
         </div>
@@ -626,15 +681,31 @@ export function SpectatorView({
       <div className="spectator-workspace">
         <section className="spectator-stage" aria-label="Live booth stage">
           <div className="spectator-stage-head">
-            <h1 className="spectator-headline">CAN YOU DEFUSE THE BOMB?</h1>
+            <h1 className="spectator-headline">
+              {isEventClosed ? 'THIS EVENT HAS FINISHED' : 'CAN YOU DEFUSE THE BOMB?'}
+            </h1>
             <p className="spectator-subheadline">
-              Beat the clock on your phone · {durationSeconds}s challenge · Win JetBrains Swag
+              {isEventClosed
+                ? `${displayedEventName} has ended · Submissions and new runs are closed`
+                : `Beat the clock on your phone · ${durationSeconds}s challenge · Win JetBrains Swag`}
             </p>
           </div>
 
           <div className="spectator-stage-body">
             <div className="spectator-scoreboard">
-              {isPlaying && featuredSession ? (
+              {isEventClosed ? (
+                <div className="spectator-outcome-block">
+                  <span className="spectator-clock-kicker">EVENT CLOSED</span>
+                  <div className="spectator-outcome-word spectator-outcome-word-closed">
+                    FINISHED
+                  </div>
+                  <p className="spectator-outcome-detail">
+                    {topRecord
+                      ? `Winning time: ${topRecord.playerName} (${formatScoreSeconds(topRecord.scoreMs)}).`
+                      : 'This booth event has concluded and no longer accepts new players.'}
+                  </p>
+                </div>
+              ) : isPlaying && featuredSession ? (
                 <>
                   <div className="spectator-clock-block">
                     <span className="spectator-clock-kicker">TIME REMAINING</span>
@@ -793,14 +864,14 @@ export function SpectatorView({
             <div className="spectator-bomb-zone">
               <AnimatedBombVisual
                 mode={bombMode}
-                strikes={featuredSession?.strikes ?? 0}
+                strikes={isEventClosed ? 0 : featuredSession?.strikes ?? 0}
                 maxStrikes={featuredSession?.maxStrikes ?? configuredMaxStrikes}
-                solvedModules={featuredSession?.solvedModules ?? 2}
+                solvedModules={isEventClosed ? 0 : featuredSession?.solvedModules ?? 2}
                 totalModules={featuredSession?.totalModules ?? targetModuleCount}
                 timerText={cubeTimerText}
-                activeCount={activePlayerCount}
-                shakeKey={strikeFlash?.key ?? 0}
-                latestShot={latestModuleEvent?.publicShot}
+                activeCount={isEventClosed ? 0 : activePlayerCount}
+                shakeKey={isEventClosed ? 0 : strikeFlash?.key ?? 0}
+                latestShot={isEventClosed ? undefined : latestModuleEvent?.publicShot}
               />
             </div>
           </div>
@@ -824,13 +895,17 @@ export function SpectatorView({
                     <li
                       key={`slot-${slotNumber}`}
                       className={`spectator-rank-row spectator-rank-placeholder ${
-                        isFirstSlot ? 'spectator-rank-placeholder-first' : ''
+                        isFirstSlot && !isEventClosed ? 'spectator-rank-placeholder-first' : ''
                       }`}
                     >
                       <span className="spectator-rank-num">{formatRankNumber(slotNumber)}</span>
                       <div className="spectator-rank-identity">
                         <span className="spectator-rank-name">
-                          {isFirstSlot ? 'OPEN — CLAIM #1' : '—'}
+                          {isFirstSlot
+                            ? isEventClosed
+                              ? 'NO COMPLETED RUNS'
+                              : 'OPEN — CLAIM #1'
+                            : '—'}
                         </span>
                       </div>
                       <span className="spectator-rank-time">—</span>
@@ -870,7 +945,24 @@ export function SpectatorView({
           </div>
 
           <div className="spectator-qr-zone">
-            <JoinQrCode joinPath={joinPath} variant="sidebar" />
+            {isEventClosed ? (
+              <div className="spectator-closed-card">
+                <span className="spectator-closed-badge">EVENT FINISHED</span>
+                <p className="spectator-closed-copy">
+                  This booth event has ended and no longer accepts new runs.
+                </p>
+                {displayedEventId ? (
+                  <a
+                    className="spectator-closed-link"
+                    href={buildLeaderboardEventPath(displayedEventId)}
+                  >
+                    View Leaderboard
+                  </a>
+                ) : null}
+              </div>
+            ) : (
+              <JoinQrCode joinPath={joinPath} variant="sidebar" />
+            )}
           </div>
         </aside>
       </div>
@@ -882,15 +974,20 @@ export function SpectatorView({
         </div>
 
         <div className="spectator-feed-line">
-          <span key={`${feedIndex % tickerItems.length}-${activeFeedItem}`} className="spectator-feed-text">
-            {activeFeedItem}
+          <span
+            key={isEventClosed ? `closed-${displayedEventId}` : `${feedIndex % tickerItems.length}-${activeFeedItem}`}
+            className="spectator-feed-text"
+          >
+            {isEventClosed
+              ? `${displayedEventName} has finished — new runs are closed`
+              : activeFeedItem}
           </span>
         </div>
 
         <div className="spectator-record-anchor">
           <span className="spectator-record-anchor-label">RECORD</span>
           <strong className={`spectator-record-anchor-time ${!topRecord ? 'is-open' : ''}`}>
-            {topRecord ? formatScoreSeconds(topRecord.scoreMs) : 'OPEN'}
+            {topRecord ? formatScoreSeconds(topRecord.scoreMs) : isEventClosed ? 'NONE' : 'OPEN'}
           </strong>
           {topRecord ? (
             <span className="spectator-record-anchor-holder">{topRecord.playerName}</span>
